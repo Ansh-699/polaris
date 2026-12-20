@@ -15,6 +15,7 @@ import type * as files from "../files.js";
 import type * as projects from "../projects.js";
 import type * as reactStarter from "../reactStarter.js";
 import type * as system from "../system.js";
+import type * as team from "../team.js";
 import type * as templates from "../templates.js";
 
 import type {
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   projects: typeof projects;
   reactStarter: typeof reactStarter;
   system: typeof system;
+  team: typeof team;
   templates: typeof templates;
 }>;
 

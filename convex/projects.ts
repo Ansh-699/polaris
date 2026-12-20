@@ -205,6 +205,9 @@ export const revoke = mutation({
     await requireOwner(ctx, id);
     const member = await membership(ctx, id, userId);
     if (member) await ctx.db.delete("collaborators", member._id);
+    const cursor = await ctx.db.query("presence").withIndex("by_project_user", q =>
+      q.eq("projectId", id).eq("userId", userId)).unique();
+    if (cursor) await ctx.db.delete("presence", cursor._id);
   },
 });
 
