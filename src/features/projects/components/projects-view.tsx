@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { Poppins } from "next/font/google";
-import { PlusIcon } from "lucide-react";
+import Link from "next/link";
+import { ZipImport } from "@/features/exchange/actions";
+import { PlusIcon, Search } from "lucide-react";
 import { useAuth, UserButton } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { useMutation } from "convex/react";
@@ -11,19 +12,14 @@ import { useProjects } from "../hooks/use-projects";
 import { FaGithub } from "react-icons/fa";
 import { useEffect, useState } from "react";
 
-import { cn } from "@/lib/utils";
+
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+
 
 import { ProjectsList } from "./projects-list";
 import { ProjectsCommandDialog } from "./projects-command-dialog";
 import { ImportGithubDialog } from "./import-github-dialog";
 import { NewProjectDialog } from "./new-project-dialog";
-
-const font = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-})
 
 export const ProjectsView = () => {
   const { has } = useAuth();
@@ -80,72 +76,33 @@ export const ProjectsView = () => {
         open={newProjectDialogOpen}
         onOpenChange={setNewProjectDialogOpen}
       />
-      <div className="min-h-screen bg-sidebar flex flex-col items-center justify-center p-6 md:p-16">
-        <div className="w-full max-w-sm mx-auto flex flex-col gap-4 items-center">
-
-          <div className="flex justify-between gap-2 sm:gap-4 w-full items-center">
-
-            <div className="flex items-center gap-2 w-full group/logo">
-              <Image src="/logo.svg" alt="" width={46} height={46} className="size-8 md:size-[46px]" />
-              <h1 className={cn(
-                "text-3xl sm:text-4xl md:text-5xl font-semibold",
-                font.className,
-              )}>
-                Polaris
-              </h1>
+      <main className="min-h-dvh bg-sidebar">
+        <div className="mx-auto max-w-5xl px-5 sm:px-10">
+          <header className="flex items-center gap-4 border-b py-5">
+            <div className="mr-auto flex items-center gap-2 text-xl font-semibold tracking-tight">
+              <Image src="/logo.svg" alt="" width={30} height={30} /> Polaris
             </div>
-            <Button variant="ghost" size="sm" asChild>
-              <a href="https://github.com/Ansh-699/polaris/tree/main/docs" target="_blank" rel="noreferrer">Docs</a>
-            </Button>
+            <Link href="/play" className="hidden text-sm text-muted-foreground hover:text-primary sm:inline">React challenges</Link>
+            <Link href="/guide" className="text-sm text-muted-foreground hover:text-primary">Guide</Link>
             <UserButton />
-          </div>
-
-          <div className="flex flex-col gap-4 w-full">
-            <div className={cn("grid gap-2", hasPro && "grid-cols-2")}>
-              <Button
-                variant="outline"
-                onClick={() => setNewProjectDialogOpen(true)}
-                className="h-full items-start justify-start p-4 bg-background border flex flex-col gap-6 rounded-none"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <PlusIcon className="size-4" />
-                  <Kbd className="bg-accent border">
-                    ⌘J
-                  </Kbd>
-                </div>
-                <div>
-                  <span className="text-sm">
-                    New project
-                  </span>
-                </div>
-              </Button>
-              {hasPro && (
-                <Button
-                  variant="outline"
-                  onClick={() => setImportDialogOpen(true)}
-                  className="h-full items-start justify-start p-4 bg-background border flex flex-col gap-6 rounded-none"
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <FaGithub className="size-4" />
-                    <Kbd className="bg-accent border">
-                      ⌘I
-                    </Kbd>
-                  </div>
-                  <div>
-                    <span className="text-sm">
-                      Import
-                    </span>
-                  </div>
-                </Button>
-              )}
+          </header>
+          <div className="flex flex-wrap items-center justify-between gap-5 pb-6 pt-10 sm:pt-16">
+            <h1 className="text-3xl font-semibold tracking-tight">Workspace</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" size="icon" title="Find project (Ctrl/⌘ K)" aria-label="Find project" onClick={() => setCommandDialogOpen(true)}><Search /></Button>
+              {hasPro && <Button variant="outline" onClick={() => setImportDialogOpen(true)}><FaGithub />Import</Button>}
+              <ZipImport />
+              <Button onClick={() => setNewProjectDialogOpen(true)} title="Ctrl/⌘ J"><PlusIcon />New project</Button>
             </div>
-
-            <ProjectsList onViewAll={() => setCommandDialogOpen(true)} />
-
           </div>
-
+          <ProjectsList />
+          <footer className="flex flex-wrap gap-5 border-t py-6 text-sm text-muted-foreground">
+            <Link className="hover:text-primary" href="/play">Practice React</Link>
+            <Link className="hover:text-primary" href="/guide#shortcuts">Keyboard shortcuts</Link>
+            <a className="hover:text-primary" href="https://github.com/Ansh-699/polaris/issues/new" target="_blank" rel="noreferrer">Feedback</a>
+          </footer>
         </div>
-      </div>
+      </main>
     </>
   );
 };

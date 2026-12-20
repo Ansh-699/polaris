@@ -1,140 +1,88 @@
 import Link from "next/link";
-import { FaGithub, FaReact } from "react-icons/fa";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+import { useMutation, useQuery } from "convex/react";
 import { formatDistanceToNow } from "date-fns";
-import { AlertCircleIcon, ArrowRightIcon, GlobeIcon, Loader2Icon } from "lucide-react";
-
-import { Kbd } from "@/components/ui/kbd";
-import { Spinner } from "@/components/ui/spinner";
+import { ArchiveRestore, Braces, Copy, Ellipsis, Pin, PinOff, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { api } from "../../../../convex/_generated/api";
+import { useProjects } from "../hooks/use-projects";
 
-import { Doc } from "../../../../convex/_generated/dataModel";
-
-import { useProjectsPartial } from "../hooks/use-projects";
-
-const formatTimestamp = (timestamp: number) => {
-  return formatDistanceToNow(new Date(timestamp), { 
-    addSuffix: true
-  });
-};
-
-const getProjectIcon = (project: Doc<"projects">) => {
-  if (project.starter !== undefined) return <FaReact className="size-5 text-sky-300" />;
-  if (project.importStatus === "completed") {
-    return <FaGithub className="size-3.5 text-muted-foreground" />
-  }
-
-  if (project.importStatus === "failed") {
-    return <AlertCircleIcon className="size-3.5 text-muted-foreground" />;
-  }
-
-  if (project.importStatus === "importing") {
-    return (
-      <Loader2Icon className="size-3.5 text-muted-foreground animate-spin" />
-    );
-  }
-
-  return <GlobeIcon className="size-3.5 text-muted-foreground" />;
-}
-
-interface ProjectsListProps {
-  onViewAll: () => void;
-}
-
-const ContinueCard = ({ 
-  data
-}: {
-  data: Doc<"projects">;
-}) => {
+export function ProjectsList() {
+  const { userId } = useAuth();
+  const [trash, setTrash] = useState(false);
+  const active = useProjects();
+  const deleted = useQuery(api.projects.getTrash, {});
+  const pin = useMutation(api.projects.setPinned);
+  const duplicate = useMutation(api.projects.duplicate);
+  const remove = useMutation(api.projects.trash);
+  const restore = useMutation(api.projects.restore);
+  const router = useRouter();
+  const list = trash ? deleted : active;
+  function report() { toast.error("Could not update this project. Check your connection and access."); }
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs text-muted-foreground">
-        Last updated
-      </span>
-      <Button
-        variant="outline"
-        asChild
-        className="h-auto items-start justify-start p-4 bg-background border rounded-none flex flex-col gap-2"
-      >
-        <Link href={`/projects/${data._id}`} className="group">
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              {getProjectIcon(data)}
-              <span className="font-medium truncate">
-                {data.name}
-              </span>
-            </div>
-            <ArrowRightIcon className="size-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <span className="text-xs text-muted-foreground">
-            {formatTimestamp(data.updatedAt)}
-          </span>
-        </Link>
-      </Button>
-    </div>
-  )
-};
-
-const ProjectItem = ({ 
-  data
-}: {
-  data: Doc<"projects">;
-}) => {
-  return (
-    <Link 
-      href={`/projects/${data._id}`}
-      className="text-sm text-foreground/60 font-medium hover:text-foreground py-1 flex items-center justify-between w-full group"
-    >
-      <div className="flex items-center gap-2">
-        {getProjectIcon(data)}
-        <span className="truncate">{data.name}</span>
+    <section aria-label="Workspace">
+      <div className="flex gap-5 border-b">
+        {[false, true].map(show => (
+          <button key={String(show)} aria-pressed={show} onClick={() => setTrash(show)}
+            className="flex h-12 items-center gap-2 border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground">
+            {show ? "Trash" : "Projects"} <span className="text-xs tabular-nums text-muted-foreground">{(show ? deleted : active)?.length}</span>
+          </button>
+        ))}
       </div>
-      <span className="text-xs text-muted-foreground group-hover:text-foreground/60 transition-colors">
-        {formatTimestamp(data.updatedAt)}
-      </span>
-    </Link>
-  );
-};
-
-export const ProjectsList = ({ 
-  onViewAll
-}: ProjectsListProps) => {
-  const projects = useProjectsPartial(6);
-
-  if (projects === undefined) {
-    return <Spinner className="size-4 text-ring" />
-  }
-
-  const [mostRecent, ...rest] = projects;
-
-  return (
-    <div className="flex flex-col gap-4">
-      {mostRecent ? <ContinueCard data={mostRecent} /> : null}
-      {rest.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              Recent projects
+      {list === undefined && <p role="status" className="py-10 text-muted-foreground">Loading projects…</p>}
+      {list?.length === 0 && <p className="py-10 text-muted-foreground">{trash ? "Trash is empty." : "Create a project or restore one from the trash."}</p>}
+      <ul className="divide-y">
+        {list?.map(project => {
+          const id = project._id;
+          const mine = project.ownerId === userId;
+          const Icon = !mine ? Users : project.pinned ? Pin : Braces;
+          const row = <>
+            <Icon aria-hidden className="size-5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{project.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {!mine ? "Shared with you" : trash ? "Moved to trash" : project.pinned ? "Pinned" : "Edited"}{" "}
+                {formatDistanceToNow(project.deletedAt ?? project.updatedAt, { addSuffix: true })}
+              </span>
             </span>
-            <button
-              onClick={onViewAll}
-              className="flex items-center gap-2 text-muted-foreground text-xs hover:text-foreground transition-colors"
-            >
-              <span>View all</span>
-              <Kbd className="bg-accent border">
-                ⌘K
-              </Kbd>
-            </button>
-          </div>
-          <ul className="flex flex-col">
-            {rest.map((project) => (
-              <ProjectItem
-                key={project._id}
-                data={project}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  )
-};
+          </>;
+          return <li key={id} className="flex items-center gap-3 rounded-md px-2 hover:bg-accent/50">
+            {trash ? <>
+              <div className="flex min-w-0 flex-1 items-center gap-4 py-4">{row}</div>
+              <Button variant="outline" onClick={() => restore({ id }).then(() => {
+                setTrash(false);
+                toast.success("Project restored");
+              }).catch(report)}><ArchiveRestore />Restore</Button>
+            </> : <>
+              <Link className="flex min-w-0 flex-1 items-center gap-4 py-4" href={`/projects/${id}`}>{row}</Link>
+              {mine && <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={`Actions for ${project.name}`}><Ellipsis /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void pin({ id, pinned: !project.pinned }).catch(report)}>
+                    {project.pinned ? <><PinOff />Unpin</> : <><Pin />Pin to top</>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void duplicate({ id }).then(copy => router.push(`/projects/${copy}`)).catch(report)}>
+                    <Copy />Duplicate
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => {
+                    if (confirm("Move this project to the trash? Any public link will be revoked.")) {
+                      void remove({ id }).then(() => toast.success("Moved to trash", {
+                        action: { label: "Undo", onClick: () => void restore({ id }).catch(report) }
+                      })).catch(report);
+                    }
+                  }}><Trash2 />Move to trash</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>}
+            </>}
+          </li>;
+        })}
+      </ul>
+    </section>
+  );
+}
