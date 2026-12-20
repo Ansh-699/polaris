@@ -63,7 +63,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
           disabled={pending || status === "booting"}
           onClick={restart}
           title="Restart workspace"
-          aria-label="Restart workspace"
+          aria-label="Restart workspace" data-feature="preview"
         >
           <RefreshCw className="size-3.5" />
         </Button>
@@ -132,8 +132,8 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
             }} inert={!showTerminal} className="h-full gap-0 bg-sidebar">
               <TabsList aria-label="Preview tools" className="h-9 w-full shrink-0 justify-start rounded-none border-b bg-sidebar">
                 <TabsTrigger value="logs" className="flex-none text-xs"><List className="size-3.5" />Logs</TabsTrigger>
-                <TabsTrigger value="shell" className="flex-none text-xs"><SquareTerminal className="size-3.5" />Shell</TabsTrigger>
-                {owner && <TabsTrigger value="packages" className="flex-none text-xs"><Package className="size-3.5" />Packages</TabsTrigger>}
+                <TabsTrigger value="shell" data-feature="shell" className="flex-none text-xs"><SquareTerminal className="size-3.5" />Shell</TabsTrigger>
+                {owner && <TabsTrigger value="packages" data-feature="packages" className="flex-none text-xs"><Package className="size-3.5" />Packages</TabsTrigger>}
               </TabsList>
               <TabsContent value="logs" forceMount className="min-h-0 data-[state=inactive]:hidden">
                 <PreviewTerminal output={terminalOutput} />

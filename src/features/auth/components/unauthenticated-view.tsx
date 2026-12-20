@@ -94,7 +94,7 @@ export const UnauthenticatedView = () => {
             <p className="mt-4 max-w-md text-base leading-relaxed text-[#b8c9e3] lg:mt-6 lg:text-lg">
               Try a React challenge in your browser. Sign in to save projects, run Node.js and invite another editor.
             </p>
-            <Link href="/play" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#b8dcff] px-5 py-3 font-semibold text-[#091932] hover:bg-white">
+            <Link href="/play" data-feature="playground" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#b8dcff] px-5 py-3 font-semibold text-[#091932] hover:bg-white">
               Try the React playground
             </Link>
             <StarChart />

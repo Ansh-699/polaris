@@ -92,7 +92,7 @@ export const ProjectsView = () => {
               <Button variant="ghost" size="icon" title="Find project (Ctrl/⌘ K)" aria-label="Find project" onClick={() => setCommandDialogOpen(true)}><Search /></Button>
               {hasPro && <Button variant="outline" onClick={() => setImportDialogOpen(true)}><FaGithub />Import</Button>}
               <ZipImport />
-              <Button onClick={() => setNewProjectDialogOpen(true)} title="Ctrl/⌘ J"><PlusIcon />New project</Button>
+              <Button onClick={() => setNewProjectDialogOpen(true)} data-feature="new-project" title="Ctrl/⌘ J"><PlusIcon />New project</Button>
             </div>
           </div>
           <ProjectsList />
