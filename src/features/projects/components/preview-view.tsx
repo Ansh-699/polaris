@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Allotment } from "allotment";
 import {
-  AlertTriangle, Check, ExternalLink, List, Loader2, RefreshCw, SquareTerminal,
+  AlertTriangle, Check, ExternalLink, List, Loader2, Package, RefreshCw, SquareTerminal,
 } from "lucide-react";
 
 import { useWebContainer } from "@/features/preview/hooks/use-webcontainer";
+import { PackageManager } from "@/features/preview/components/package-manager";
 import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
 import { PreviewTerminal } from "@/features/preview/components/preview-terminal";
@@ -31,7 +32,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const [tab, setTab] = useState("logs");
   const [shellStarted, setShellStarted] = useState(false);
   const [device, setDevice] = useState("Responsive");
-  const { status, previewUrl, error, restart, terminalOutput, container } = useWebContainer({
+  const { status, previewUrl, error, restart, terminalOutput, container, manifest, log } = useWebContainer({
     projectId,
     enabled: !!project && project.importStatus !== "importing",
     settings: project?.settings,
@@ -120,6 +121,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               <TabsList aria-label="Preview tools" className="h-9 w-full shrink-0 justify-start rounded-none border-b bg-sidebar">
                 <TabsTrigger value="logs" className="flex-none text-xs"><List className="size-3.5" />Logs</TabsTrigger>
                 <TabsTrigger value="shell" className="flex-none text-xs"><SquareTerminal className="size-3.5" />Shell</TabsTrigger>
+                {owner && <TabsTrigger value="packages" className="flex-none text-xs"><Package className="size-3.5" />Packages</TabsTrigger>}
               </TabsList>
               <TabsContent value="logs" forceMount className="min-h-0 data-[state=inactive]:hidden">
                 <PreviewTerminal output={terminalOutput} />
@@ -132,6 +134,17 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                   </>
                 ) : <p className="p-3 text-xs text-muted-foreground">{error || "Waiting for workspace…"}</p>}
               </TabsContent>
+              {owner && (
+                <TabsContent value="packages" forceMount className="min-h-0 data-[state=inactive]:hidden">
+                  {container && manifest ? (
+                    <PackageManager container={container} manifest={manifest} installing={status === "installing"} log={log} />
+                  ) : (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      {!manifest ? "Add a root package.json to manage dependencies." : error || "Waiting for workspace…"}
+                    </p>
+                  )}
+                </TabsContent>
+              )}
             </Tabs>
           </Allotment.Pane>
         </Allotment>
