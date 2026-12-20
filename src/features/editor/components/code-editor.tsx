@@ -4,6 +4,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { indentWithTab } from "@codemirror/commands";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 
+import { createAutosave } from "../autosave";
 import { minimap } from "../extensions/minimap";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
@@ -15,13 +16,13 @@ import { selectionTooltip } from "../extensions/selection-tooltip";
 interface Props {
   fileName: string;
   initialValue?: string;
-  onChange: (value: string) => void;
+  onSave: (value: string) => void;
 }
 
 export const CodeEditor = ({ 
   fileName, 
   initialValue = "",
-  onChange
+  onSave
 }: Props) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -33,6 +34,7 @@ export const CodeEditor = ({
   useEffect(() => {
     if (!editorRef.current) return;
 
+    const autosave = createAutosave(onSave);
     const view = new EditorView({
       doc: initialValue,
       parent: editorRef.current,
@@ -49,7 +51,7 @@ export const CodeEditor = ({
         indentationMarkers(),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            onChange(update.state.doc.toString());
+            autosave.edit(update.state.doc.toString());
           }
         })
       ],
@@ -58,9 +60,10 @@ export const CodeEditor = ({
     viewRef.current = view;
 
     return () => {
+      autosave.flush();
       view.destroy();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue is only used for initial document
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor and its save callback are keyed by file ID
   }, [languageExtension]);
 
   return (

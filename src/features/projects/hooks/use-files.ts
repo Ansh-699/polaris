@@ -26,7 +26,11 @@ export const useFilePath = (fileId: Id<"files"> | null) => {
 };
 
 export const useUpdateFile = () => {
-  return useMutation(api.files.updateFile);
+  // Reopening a tab before the server responds should show the latest edit.
+  return useMutation(api.files.updateFile).withOptimisticUpdate((store, { id, content }) => {
+    const file = store.getQuery(api.files.getFile, { id });
+    if (file) store.setQuery(api.files.getFile, { id }, { ...file, content });
+  });
 };
  
 export const useCreateFile = () => {

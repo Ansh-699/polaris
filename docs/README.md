@@ -54,7 +54,7 @@ flowchart TB
 
 ## Autosave
 
-The editor waits 1.5 seconds after the last edit before sending the full text of the active file. Switching files or leaving the editor during that pause cancels the pending save. Give the write time to finish before closing a tab.
+Polaris saves the full file 1.5 seconds after the last edit. Switching files, closing an editor tab or navigating back to the project list sends pending changes immediately. If a save fails, select **Copy text** in the notification to recover your edit. Allow the write to finish before reloading or closing the browser.
 
 ```mermaid
 sequenceDiagram
@@ -65,17 +65,18 @@ sequenceDiagram
     participant Preview as WebContainer
     User->>Editor: Edit a text file
     Editor->>Client: Report updated contents
-    Note over Client: Restart the 1.5 second timer on each edit
-    Client->>DB: updateFile with file ID and contents
+    Note over Client: Save after 1.5 seconds of inactivity or on editor exit
+    Client->>DB: updateFile with original file ID and latest contents
     DB->>DB: Check identity and project ownership
     alt Authorized
         DB->>DB: Save text and update project timestamp
         DB-->>Client: Refresh subscribed queries
-        opt Preview running and text nonempty
+        opt Preview running
             Client->>Preview: Write file to the container
         end
     else Access denied
         DB-->>Client: Reject the change
+        Client-->>User: Offer to copy unsaved text
     end
 ```
 

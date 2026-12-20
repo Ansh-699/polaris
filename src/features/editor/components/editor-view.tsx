@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { useFile, useUpdateFile } from "@/features/projects/hooks/use-files";
 
@@ -10,25 +10,13 @@ import { FileBreadcrumbs } from "./file-breadcrumbs";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { AlertTriangleIcon } from "lucide-react";
 
-const DEBOUNCE_MS = 1500;
-
 export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const { activeTabId } = useEditor(projectId);
   const activeFile = useFile(activeTabId);
   const updateFile = useUpdateFile();
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const isActiveFileBinary = activeFile && activeFile.storageId;
   const isActiveFileText = activeFile && !activeFile.storageId;
-
-  // Cleanup pending debounced updates on unmount or file change
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [activeTabId]);
 
   return (
     <div className="h-full flex flex-col">
@@ -53,14 +41,18 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
             key={activeFile._id}
             fileName={activeFile.name}
             initialValue={activeFile.content}
-            onChange={(content: string) => {
-              if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current);
-              }
-
-              timeoutRef.current = setTimeout(() => {
-                updateFile({ id: activeFile._id, content });
-              }, DEBOUNCE_MS);
+            onSave={(content) => {
+              updateFile({ id: activeFile._id, content }).catch(() => {
+                toast.error(`Could not save ${activeFile.name}`, {
+                  duration: Infinity,
+                  action: {
+                    label: "Copy text",
+                    onClick: () => navigator.clipboard.writeText(content).catch(() => {
+                      toast.error("Unable to copy text");
+                    }),
+                  },
+                });
+              });
             }}
           />
         )}
