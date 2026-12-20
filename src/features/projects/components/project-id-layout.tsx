@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useAuth } from "@clerk/nextjs";
+import { useProject } from "../hooks/use-projects";
 import { Allotment } from "allotment";
 
 import { ConversationSidebar } from "@/features/conversations/components/conversation-sidebar";
@@ -19,11 +22,19 @@ export const ProjectIdLayout = ({
   children: React.ReactNode;
   projectId: Id<"projects">;
 }) => {
+  const { userId } = useAuth();
+  const project = useProject(projectId);
+  if (project === undefined) return <main className="p-8" role="status">Opening workspace…</main>;
+  if (!project) return <main className="grid h-dvh place-content-center gap-4 p-8">
+    <h1 className="text-xl font-semibold">Project unavailable</h1>
+    <p>Access may have changed or this project moved to the trash.</p>
+    <Link className="underline" href="/">Back to projects</Link>
+  </main>;
   return (
-    <div className="w-full h-screen flex flex-col">
+    <div className="w-full h-dvh flex flex-col">
       <Navbar projectId={projectId} />
       <div className="flex-1 overflow-hidden">
-        {process.env.NEXT_PUBLIC_AI_ENABLED === "true" ? (
+        {process.env.NEXT_PUBLIC_AI_ENABLED === "true" && project.ownerId === userId ? (
           <Allotment
             className="flex-1"
             defaultSizes={[
