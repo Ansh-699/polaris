@@ -56,3 +56,18 @@ assert.deepEqual(await scanShell(fs, files), {
   changes: [{ path: "new.ts", content: "hello" }, { path: "src/index.ts", content: "edited" }],
   skipped: 2,
 });
+
+import { diagnosticLinks } from "./utils/diagnostics.ts";
+const diagnostics = diagnosticLinks([
+  "\x1b[31m./src/index.ts:42:3\x1b[0m error",
+  "    at file:///home/project/src/index.ts:6:2",
+  "src/index.ts(7,9): error TS2322",
+  "  package.json:8",
+  "https://evil.example/src/index.ts:2:1",
+  "../src/index.ts:1:3",
+  "src/other.ts:4:5",
+].join("\n"), new Set(paths.keys()), "/home/project");
+assert.deepEqual(diagnostics.links.map(item => [item.path, item.line, item.column]), [
+  ["src/index.ts", 42, 3], ["src/index.ts", 6, 2], ["src/index.ts", 7, 9], ["package.json", 8, 1],
+]);
+for (const { index, label } of diagnostics.links) assert.equal(diagnostics.text.slice(index, index + label.length), label);

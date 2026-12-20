@@ -9,15 +9,13 @@ import { Button } from "@/components/ui/button";
 import "@xterm/xterm/css/xterm.css";
 
 interface PreviewTerminalProps {
-  output?: string;
-  shell?: WebContainer;
+  shell: WebContainer;
   active?: boolean;
 }
 
-export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalProps) => {
+export const PreviewTerminal = ({ shell, active }: PreviewTerminalProps) => {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
-  const lastOutput = useRef("");
   const [exited, setExited] = useState(false);
   const [session, setSession] = useState(0);
 
@@ -25,8 +23,7 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
     const element = host.current!;
     const term = new Terminal({
       convertEol: true,
-      disableStdin: !shell,
-      cursorBlink: !!shell,
+      cursorBlink: true,
       fontSize: 12,
       fontFamily: getComputedStyle(element).getPropertyValue("--font-plex-mono") || "monospace",
       theme: { background: "#101826", foreground: "#d5e0ed", cursor: "#a9d9ff" },
@@ -35,7 +32,6 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
     term.loadAddon(fit);
     term.open(element);
     terminal.current = term;
-    lastOutput.current = "";
     const resize = () => {
       if (element.clientWidth && element.clientHeight) fit.fit();
     };
@@ -63,7 +59,7 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
         writer.releaseLock();
       }
     }
-    if (shell) connect(shell).catch(() => {
+    connect(shell).catch(() => {
       if (disposed) return;
       term.writeln("Shell disconnected.");
       setExited(true);
@@ -79,20 +75,10 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
   }, [shell, session]);
 
   useEffect(() => {
-    if (!shell || !active) return;
+    if (!active) return;
     const frame = requestAnimationFrame(() => terminal.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [shell, active, session]);
-
-  useEffect(() => {
-    if (shell || !terminal.current) return;
-    if (!output.startsWith(lastOutput.current)) {
-      terminal.current.reset();
-      lastOutput.current = "";
-    }
-    terminal.current.write(output.slice(lastOutput.current.length));
-    lastOutput.current = output;
-  }, [output, shell]);
 
   return (
     <div className="relative h-full bg-[#101826]">

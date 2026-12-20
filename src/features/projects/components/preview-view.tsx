@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAuth } from "@clerk/nextjs";
 import { Allotment } from "allotment";
 import {
@@ -12,12 +13,17 @@ import { ShellChanges } from "@/features/preview/components/shell-changes";
 import { PackageManager } from "@/features/preview/components/package-manager";
 import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
-import { PreviewTerminal } from "@/features/preview/components/preview-terminal";
+import { PreviewLogs } from "@/features/preview/components/preview-logs";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { useProject } from "../hooks/use-projects";
 import type { Id } from "../../../../convex/_generated/dataModel";
+
+const PreviewTerminal = dynamic(() => import("@/features/preview/components/preview-terminal").then(module => module.PreviewTerminal), {
+  ssr: false,
+  loading: () => <p role="status" className="p-3 text-xs text-muted-foreground">Opening shell…</p>,
+});
 
 const steps = [
   { id: "booting", label: "Start workspace" },
@@ -137,7 +143,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                 {owner && <TabsTrigger value="packages" data-feature="packages" className="flex-none text-xs"><Package className="size-3.5" />Packages</TabsTrigger>}
               </TabsList>
               <TabsContent value="logs" forceMount className="min-h-0 data-[state=inactive]:hidden">
-                <PreviewTerminal output={terminalOutput} />
+                <PreviewLogs output={terminalOutput} projectId={projectId} workdir={container?.workdir ?? ""} />
               </TabsContent>
               <TabsContent value="shell" forceMount className="flex min-h-0 flex-col data-[state=inactive]:hidden">
                 {container && shellStarted ? (
