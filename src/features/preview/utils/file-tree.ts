@@ -39,3 +39,11 @@ export function buildFileTree(paths: ReturnType<typeof previewFiles>) {
   }
   return tree;
 }
+
+// Shell output is untrusted. Keep hidden files, build products and local credentials out of both scan and save.
+export function shellPath(path: string) {
+  const parts = path.split("/");
+  return parts.length <= 16 && parts.every(name => name.trim() === name && name.length > 0 &&
+    name.length <= 255 && !/[\\:\0\r\n]/.test(name) && !name.startsWith(".") && !excluded.test(name) &&
+    !/^(?:dist|build|out|coverage|target|vendor|tmp|cache|__pycache__|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|id_(?:rsa|dsa|ecdsa|ed25519)|(?:secrets?|credentials?)(?:\..*)?|.*\.(?:map|log|tsbuildinfo|crt|cer|der|jks|keystore))$/i.test(name));
+}
