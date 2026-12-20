@@ -53,6 +53,13 @@ Use desktop Chrome or Edge for Node.js previews. Choose **New project** for Reac
 | Edit together | Create a [single-use invitation](docs/README.md#edit-together) in **Tools → Access**. See who’s online and where they’re editing. |
 | Share a copy | Use **Share** to publish a [read-only snapshot](docs/README.md#public-snapshots), download a ZIP or send a public GitHub URL to Vercel. Visitors can remix a snapshot in their own workspace. |
 
+<details>
+<summary>See the desktop and mobile editors</summary>
+
+![React starter with file navigation, code, quick preview and logs](docs/editor.png)
+<img alt="Polaris code view on a phone" src="docs/mobile.png" width="320">
+</details>
+
 ## Architecture
 
 Next.js serves two browser runtimes. The playground bundles React and transforms JSX and TSX with Sucrase. Saved projects and runnable snapshots use WebContainers to install packages and start a Node.js server on the visitor’s device.
