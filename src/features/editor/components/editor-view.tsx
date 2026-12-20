@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { filePaths } from "@/features/tools/search";
 import type { Location } from "../extensions/location";
@@ -19,6 +20,7 @@ const CodeEditor = dynamic(() => import("./code-editor").then(module => module.C
 });
 
 export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
+  const { userId } = useAuth();
   const { activeTabId, openFile } = useEditor(projectId);
   const files = useFiles(projectId);
   const [target, setTarget] = useState<Location & { fileId: Id<"files"> }>();
@@ -62,7 +64,7 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
           </div>
         )}
         {isActiveFileText && (
-          <CodeEditor key={activeFile._id} file={activeFile}
+          <CodeEditor key={userId + "." + activeFile._id} file={activeFile}
             target={target?.fileId === activeFile._id ? target : undefined} onJump={setTarget} />
         )}
         {isActiveFileBinary && (

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorView, keymap } from "@codemirror/view";
 import { Transaction } from "@codemirror/state";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { indentWithTab } from "@codemirror/commands";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import { useAuth } from "@clerk/nextjs";
@@ -14,7 +13,7 @@ import type { Doc } from "../../../../convex/_generated/dataModel";
 import { createDraft, type SaveState } from "../draft";
 import { peerCarets, watchPeers } from "../extensions/peers";
 import { position, reportCursor, type Location } from "../extensions/location";
-import { minimap } from "../extensions/minimap";
+import { appearance, EditorSettings, type Preferences, readPreferences, style } from "./editor-settings";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
 import { customSetup } from "../extensions/custom-setup";
@@ -30,6 +29,9 @@ export function CodeEditor({ file, target, onJump }: {
   const viewRef = useRef<EditorView | null>(null);
   const draft = useRef<ReturnType<typeof createDraft> | null>(null);
   const { userId } = useAuth();
+  const settingsKey = "polaris.editor." + userId;
+  const [prefs, setPrefs] = useState(() => readPreferences(settingsKey));
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { isWebSocketConnected } = useConvexConnectionState();
   const update = useMutation(api.files.updateFile);
   const [status, setStatus] = useState<SaveState>("Saved");
@@ -42,12 +44,12 @@ export function CodeEditor({ file, target, onJump }: {
       doc: file.content ?? "",
       parent: editor.current,
       extensions: [
-        oneDark, customTheme, customSetup, getLanguageExtension(name), diagnostics(name),
+        style.of(appearance(prefs)), customTheme, customSetup, getLanguageExtension(name), diagnostics(name),
         EditorView.contentAttributes.of({ "aria-label": "Edit " + name }),
         process.env.NEXT_PUBLIC_AI_ENABLED === "true"
           ? [suggestion(name), quickEdit(name), selectionTooltip()] : [],
         keymap.of([indentWithTab, { key: "Mod-s", run: () => { void draft.current?.flush(); return true; } }]),
-        peerCarets, minimap(), indentationMarkers(),
+        peerCarets, indentationMarkers(),
         EditorView.updateListener.of((change) => {
           if (change.selectionSet) reportCursor(change.state, file.projectId, file._id);
           if (change.docChanged && !change.transactions.some(t => t.annotation(Transaction.remote))) {
@@ -119,6 +121,13 @@ export function CodeEditor({ file, target, onJump }: {
     return () => cancelAnimationFrame(frame);
   }, [target, onJump, userId]);
 
+  function configure(next: Preferences) {
+    setPrefs(next);
+    viewRef.current?.dispatch({ effects: style.reconfigure(appearance(next)) });
+    try { localStorage.setItem(settingsKey, JSON.stringify(next)); }
+    catch { toast.error("Preferences apply to this tab only. Storage is unavailable."); }
+  }
+
   function download() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([viewRef.current?.state.doc.toString() ?? ""]));
@@ -130,7 +139,7 @@ export function CodeEditor({ file, target, onJump }: {
   return (
     <div className="flex size-full min-w-0 flex-col">
       <div ref={editor} className="min-h-0 flex-1 overflow-hidden" />
-      <div className="flex flex-wrap items-center gap-3 border-t bg-sidebar px-3 py-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-2 border-t bg-sidebar px-2 py-0.5 text-xs text-muted-foreground">
         <span role="status" className={blocked ? "text-amber-300" : undefined}>
           {!isWebSocketConnected && "Offline · "}{status}
         </span>
@@ -143,7 +152,10 @@ export function CodeEditor({ file, target, onJump }: {
           }}>Discard draft</button>
           <button className="underline" onClick={() => navigator.clipboard.writeText(viewRef.current?.state.doc.toString() ?? "").catch(() => toast.error("Download the file to keep your edits."))}>Copy text</button>
         </>}
-        <button onClick={download} className="ml-auto inline-flex items-center gap-1.5 py-1 hover:text-foreground"><Download size={14}/>Download file</button>
+        <div className="ml-auto flex items-center gap-2">
+          <EditorSettings prefs={prefs} change={configure} open={settingsOpen} setOpen={setSettingsOpen} />
+          <button onClick={download} className="inline-flex h-8 items-center gap-1.5 hover:text-foreground"><Download size={14}/>Download file</button>
+        </div>
       </div>
     </div>
   );
