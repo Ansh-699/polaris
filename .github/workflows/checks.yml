@@ -27,6 +27,7 @@ jobs:
       - run: node scripts/check-workspace.mjs
       - run: node scripts/check-autosave.mjs && npx tsx scripts/check-draft.ts
       - run: node src/features/preview/check-preview.mjs
+      - run: node src/features/tools/check-search.mjs
       - run: node --import tsx src/features/exchange/check-archive.mjs
       - run: npm run build
       - run: node scripts/check-play.mjs
