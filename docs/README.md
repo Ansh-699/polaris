@@ -95,7 +95,7 @@ flowchart TB
 
 ## Autosave
 
-Polaris saves the full file 1.5 seconds after the last edit. Switching files, closing an editor tab or navigating back to the project list sends pending changes immediately. If a save fails, select **Copy text** in the notification to recover your edit. Allow the write to finish before reloading or closing the browser.
+Polaris saves the full file 1.5 seconds after the last edit. Switching files, closing an editor tab or navigating back to the project list sends pending changes immediately. The editor footer shows the save state. If a write fails, copy or download your work. If another editor saved first, compare the versions before explicitly replacing the shared file or discarding your draft. Allow the write to finish before reloading or closing the browser.
 
 ```mermaid
 sequenceDiagram
@@ -107,21 +107,27 @@ sequenceDiagram
     User->>Editor: Edit a text file
     Editor->>Client: Report updated contents
     Note over Client: Save after 1.5 seconds of inactivity or on editor exit
-    Client->>DB: updateFile with original file ID and latest contents
-    DB->>DB: Check identity and project ownership
-    alt Authorized
+    Client->>DB: updateFile with file ID, text and expected revision
+    DB->>DB: Check project access and file revision
+    alt Authorized with current revision
         DB->>DB: Save text and update project timestamp
         DB-->>Client: Refresh subscribed queries
         opt Preview running
             Client->>Preview: Write file to the container
         end
-    else Access denied
+    else Access denied or revision changed
         DB-->>Client: Reject the change
         Client-->>User: Offer to copy unsaved text
     end
 ```
 
 A development server with hot reload can pick up changes to mounted files. Restart the container to rerun installation or restart a server without hot reload.
+
+## Privacy
+
+Polaris stores interrupted edits per account and file in browser storage. On a shared computer, clear site data after saving your work. Publishing a snapshot makes its selected source accessible to anyone with the link. Removing the link prevents future reads, though downloaded copies remain with their recipients.
+
+The app counts selected features once per page load in Vercel runtime logs. It sends a fixed name such as `shell` or `packages` without cookies, referrers, source code or project identifiers. Do Not Track and Global Privacy Control disable these counts.
 
 ## Deployment
 
@@ -141,7 +147,7 @@ The [live site](https://polaris.ansht.in) builds the `main` branch on Vercel wit
 
 ## Optional integrations
 
-The live editor runs React starters and blank projects. GitHub deployment of this repository works independently of the import and export controls inside Polaris.
+Starter projects include React, TypeScript, Tailwind, HTML and Node.js. GitHub deployment of this repository works independently of the import and export controls inside Polaris.
 
 - **GitHub import and export** require a Clerk Billing plan with the slug `pro`, GitHub OAuth with repository access and Inngest. Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` on the Next.js server. Use the same private `POLARIS_CONVEX_INTERNAL_KEY` on that server and Convex. Redeploy and sync [the Inngest endpoint](../src/app/api/inngest/route.ts) at `/api/inngest`.
 - **AI** is disabled when `ANTHROPIC_API_KEY` is unset. Before enabling it, replace the retired model IDs in [suggestions](../src/app/api/suggestion/route.ts), [quick edit](../src/app/api/quick-edit/route.ts) and the [conversation worker](../src/features/conversations/inngest/process-message.ts). Chat uses Inngest and the shared internal key. URL scraping requires `FIRECRAWL_API_KEY`. Rebuild after changing the AI configuration.
@@ -153,4 +159,4 @@ The live editor runs React starters and blank projects. GitHub deployment of thi
 | Sign-in succeeds but the project list never loads | Check that the JWT template is named `convex`, its `aud` claim is `convex`, and the issuer matches the selected Convex deployment. |
 | Preview asks for a package.json | Add a file. For the default commands, the project needs a root `package.json` with a `dev` script that starts an HTTP server. |
 | WebContainer fails to boot | Use HTTPS or localhost. Check for `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` on the page response. |
-| The server starts but edits do not appear | Check the terminal output. If the server does not watch files, select **Restart container**. |
+| The server starts but edits do not appear | Check the terminal output. If the server does not watch files, select **Restart workspace**. |
