@@ -5,15 +5,41 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { reactStarter } from "../convex/reactStarter.ts";
+import { tsImport } from "tsx/esm/api";
+import { readPlayDraft, rememberPlayDraft, clearPlayDraft } from "../src/features/playground/draft.ts";
 import { sandboxDocument } from "../src/features/playground/sandbox.ts";
 
 const runtime = readFileSync("public/play-runtime.js");
-const starter = reactStarter["App.jsx"];
-const solved = starter.replace("Hello, React!", "Polaris").replace("stars + 1", "stars + 2")
-  .replace("</main>", "<button onClick={() => setStars(0)}>Reset</button></main>");
-const documents = [starter, solved, "<"].map(app =>
-  sandboxDocument(app, '</style><script>throw Error("escaped")</script>'));
+const { lessons } = await tsImport("../src/features/playground/lessons.ts", import.meta.url);
+const { React, JavaScript, TypeScript, Tailwind } = lessons;
+const solved = {
+  React: React.app.replace("Hello, React!", "Polaris").replace("stars + 1", "stars + 2")
+    .replace("</main>", "<button onClick={() => setStars(0)}>Reset</button></main>"),
+  JavaScript: JavaScript.app.replace("visible = stars;", "visible = stars.filter(s => s.length >= 4).map(s => s.toUpperCase()).sort();"),
+  TypeScript: TypeScript.app.replace("speed: number", "speed: number; delay: number").replace("speed: 300", "speed: 300, delay: 2")
+    .replace("flight: Flight)", "flight: Flight): number").replace("return 0;", "return flight.distance / flight.speed + flight.delay;"),
+  Tailwind: Tailwind.app.replace('className=""', 'className="grid gap-4 rounded-lg p-4 bg-sky-200 text-slate-950"'),
+};
+const documents = Object.entries(lessons).flatMap(([path, { app, css }]) =>
+  [app, solved[path]].map(source => sandboxDocument(source, css, path)));
+documents.push(sandboxDocument("<", "body {}"));
+documents.push(sandboxDocument(React.app, '</style><script>throw Error("escaped")</script>'));
+
+const store = new Map();
+Object.defineProperty(globalThis, "sessionStorage", { value: {
+  getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+}});
+const snapshot = { key: crypto.randomUUID(), app: solved.React, css: React.css, typescript: false };
+assert(rememberPlayDraft("guest", snapshot));
+assert.deepEqual(readPlayDraft("guest"), snapshot);
+assert.equal(readPlayDraft("another-user"), undefined);
+clearPlayDraft("guest", crypto.randomUUID());
+assert.deepEqual(readPlayDraft("guest"), snapshot);
+clearPlayDraft("guest", snapshot.key);
+assert.equal(readPlayDraft("guest"), undefined);
+store.set("guest", "{");
+assert.equal(readPlayDraft("guest"), undefined);
+
 const server = createServer((req, res) => {
   if (req.url === "/play-runtime.js") {
     res.writeHead(200, { "Content-Type": "text/javascript" });
@@ -33,7 +59,7 @@ const server = createServer((req, res) => {
       return document.body.appendChild(frame);
     });
     const results = [];
-    const wait = setInterval(() => { if (results.filter(Boolean).length === 3) clearInterval(wait); }, 10);
+    const wait = setInterval(() => { if (results.filter(Boolean).length === framesToTest.length) clearInterval(wait); }, 10);
     onmessage = ({ source, origin, data }) => {
       if (origin !== "null") return;
       const index = framesToTest.findIndex(frame => source === frame.contentWindow);
@@ -49,7 +75,9 @@ try {
     "--headless", "--disable-background-networking", "--user-data-dir=" + profile,
     "--dump-dom", "--virtual-time-budget=5000", "http://127.0.0.1:" + server.address().port,
   ], { timeout: 15000 });
-  assert(stdout.includes('[[false,false,false],[true,true,true],"error"]'), stdout);
+  const pending = [false, false, false];
+  const expected = [...Object.keys(lessons).flatMap(() => [pending, [true, true, true]]), "error", pending];
+  assert.deepEqual(JSON.parse(stdout.match(/<output>(.*?)<\/output>/)?.[1] || "[]"), expected);
 } finally {
   server.close();
   rmSync(profile, { recursive: true, force: true });
