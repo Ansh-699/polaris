@@ -8,6 +8,7 @@ import { Id } from "../../../../../convex/_generated/dataModel";
 
 interface RenameFileToolOptions {
   internalKey: string;
+  projectId: Id<"projects">;
 }
 
 const paramsSchema = z.object({
@@ -17,6 +18,7 @@ const paramsSchema = z.object({
 
 export const createRenameFileTool = ({
   internalKey,
+  projectId,
 }: RenameFileToolOptions) => {
   return createTool({
     name: "renameFile",
@@ -36,6 +38,7 @@ export const createRenameFileTool = ({
       // Validate file exists before running the step
       const file = await convex.query(api.system.getFileById, {
         internalKey,
+        projectId,
         fileId: fileId as Id<"files">,
       });
 
@@ -47,6 +50,7 @@ export const createRenameFileTool = ({
         return await toolStep?.run("rename-file", async () => {
           await convex.mutation(api.system.renameFile, {
             internalKey,
+            projectId,
             fileId: fileId as Id<"files">,
             newName,
           });

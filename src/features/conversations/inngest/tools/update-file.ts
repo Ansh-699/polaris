@@ -8,6 +8,7 @@ import { Id } from "../../../../../convex/_generated/dataModel";
 
 interface UpdateFileToolOptions {
   internalKey: string;
+  projectId: Id<"projects">;
 }
 
 const paramsSchema = z.object({
@@ -17,6 +18,7 @@ const paramsSchema = z.object({
 
 export const createUpdateFileTool = ({
   internalKey,
+  projectId,
 }: UpdateFileToolOptions) => {
   return createTool({
     name: "updateFile",
@@ -36,6 +38,7 @@ export const createUpdateFileTool = ({
       // Validate file exists before running the step
       const file = await convex.query(api.system.getFileById, {
         internalKey,
+        projectId,
         fileId: fileId as Id<"files">,
       });
 
@@ -52,8 +55,10 @@ export const createUpdateFileTool = ({
         return await toolStep?.run("update-file", async () => {
           await convex.mutation(api.system.updateFile, {
             internalKey,
+            projectId,
             fileId: fileId as Id<"files">,
             content,
+            expectedRevision: file.revision ?? 0,
           });
 
           return `File "${file.name}" updated successfully`;

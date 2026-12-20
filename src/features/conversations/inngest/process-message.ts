@@ -80,7 +80,7 @@ export const processMessage = inngest.createFunction(
       });
     });
 
-    if (!conversation) {
+    if (!conversation || conversation.projectId !== projectId) {
       throw new NonRetriableError("Conversation not found");
     }
 
@@ -161,12 +161,12 @@ export const processMessage = inngest.createFunction(
        }),
        tools: [
         createListFilesTool({ internalKey, projectId }),
-        createReadFilesTool({ internalKey }),
-        createUpdateFileTool({ internalKey }),
+        createReadFilesTool({ internalKey, projectId }),
+        createUpdateFileTool({ internalKey, projectId }),
         createCreateFilesTool({ projectId, internalKey }),
         createCreateFolderTool({ projectId, internalKey }),
-        createRenameFileTool({ internalKey }),
-        createDeleteFilesTool({ internalKey }),
+        createRenameFileTool({ internalKey, projectId }),
+        createDeleteFilesTool({ internalKey, projectId }),
         createScrapeUrlsTool(),
        ],
     });
