@@ -116,8 +116,15 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
       } else return;
       event.preventDefault();
     }
+    function revealFile() {
+      if (view === "Preview") select("Code");
+    }
+    window.addEventListener("polaris:open-file", revealFile);
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("polaris:open-file", revealFile);
+      window.removeEventListener("keydown", shortcut);
+    };
   });
 
   const filesButton = (
