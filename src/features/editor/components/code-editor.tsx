@@ -12,7 +12,8 @@ import { Download } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { createDraft, type SaveState } from "../draft";
-import { position, type Location } from "../extensions/location";
+import { peerCarets, watchPeers } from "../extensions/peers";
+import { position, reportCursor, type Location } from "../extensions/location";
 import { minimap } from "../extensions/minimap";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
@@ -46,8 +47,9 @@ export function CodeEditor({ file, target, onJump }: {
         process.env.NEXT_PUBLIC_AI_ENABLED === "true"
           ? [suggestion(name), quickEdit(name), selectionTooltip()] : [],
         keymap.of([indentWithTab, { key: "Mod-s", run: () => { void draft.current?.flush(); return true; } }]),
-        minimap(), indentationMarkers(),
+        peerCarets, minimap(), indentationMarkers(),
         EditorView.updateListener.of((change) => {
+          if (change.selectionSet) reportCursor(change.state, file.projectId, file._id);
           if (change.docChanged && !change.transactions.some(t => t.annotation(Transaction.remote))) {
             draft.current?.edit(change.state.doc.toString());
           }
@@ -82,10 +84,12 @@ export function CodeEditor({ file, target, onJump }: {
     function rememberCursor() {
       try { localStorage.setItem(key, String(view.state.selection.main.head)); } catch { /* Optional. */ }
     }
+    const stopWatching = watchPeers(view, file);
     const flush = () => { rememberCursor(); void session.flush(); };
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
+      stopWatching();
       rememberCursor();
       viewRef.current = null;
       draft.current = null;

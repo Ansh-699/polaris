@@ -16,6 +16,8 @@ import { useEditor } from "@/features/editor/hooks/use-editor";
 import { readDraft } from "@/features/tools/search";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { Checkpoints } from "./checkpoints";
+import { InviteLinks } from "./invite-links";
 import { useFile } from "../hooks/use-files";
 import { useProject } from "../hooks/use-projects";
 
@@ -69,6 +71,7 @@ export function WorkspaceTools({ projectId }: Props) {
             <FileSearch projectId={projectId} input={input} close={() => { jumping.current = true; setOpen(false); }} />
           </TabsContent>
           <TabsContent value="History" className="grid grid-cols-1 gap-4 p-4">
+            <Checkpoints projectId={projectId} />
             <FileHistory projectId={projectId} />
           </TabsContent>
           <TabsContent value="Trash" className="px-4"><Trash projectId={projectId} /></TabsContent>
@@ -214,6 +217,7 @@ function Access({ projectId }: Props) {
         }}><Copy />Copy ID</Button>
       </div>
       {!owner ? <p>Only the project owner can invite or remove collaborators.</p> : <>
+        <InviteLinks projectId={projectId} />
         <form className="grid gap-2" onSubmit={event => {
           event.preventDefault();
           void run(async () => {

@@ -14,6 +14,7 @@ import { useEditorStore } from "@/features/editor/store/use-editor-store";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { useProject } from "../hooks/use-projects";
 import { FileExplorer, useOpenEntryFile } from "./file-explorer";
+import { Presence } from "./presence";
 import { PreviewView } from "./preview-view";
 import { ExportPopover } from "./export-popover";
 
@@ -169,7 +170,8 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
                 </TabsTrigger>
               )))}
             </TabsList>
-            <div className="ml-auto flex h-full">
+            <div className="ml-auto flex h-full min-w-0 items-center gap-1">
+              <Presence projectId={projectId} />
               {userId && project?.ownerId === userId && has?.({ plan: "pro" }) && <ExportPopover projectId={projectId} />}
             </div>
           </div>
