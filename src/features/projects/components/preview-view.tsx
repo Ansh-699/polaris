@@ -28,15 +28,27 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const project = useProject(projectId);
   const { userId } = useAuth();
   const owner = !!userId && userId === project?.ownerId;
+  const [trusted, setTrusted] = useState<string>();
+  const review = !!project && (!owner || !!project.importStatus) && trusted !== projectId;
   const [showTerminal, setShowTerminal] = useState(true);
   const [tab, setTab] = useState("logs");
   const [shellStarted, setShellStarted] = useState(false);
   const [device, setDevice] = useState("Responsive");
   const { status, previewUrl, error, restart, terminalOutput, container, manifest, log } = useWebContainer({
     projectId,
-    enabled: !!project && project.importStatus !== "importing",
+    enabled: !!project && !review && project.importStatus !== "importing",
     settings: project?.settings,
   });
+
+  if (review && project.importStatus !== "importing") {
+    return <div className="grid h-full place-content-center gap-4 p-6">
+      <h2 className="text-lg font-semibold">Review before running</h2>
+      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+        This project contains imported or shared code. Check the files and package scripts before running them in your browser.
+      </p>
+      <Button className="w-fit" onClick={() => setTrusted(projectId)}>Run preview</Button>
+    </div>;
+  }
 
   const step = steps.findIndex(item => item.id === status);
   const pending = !project || project.importStatus === "importing";

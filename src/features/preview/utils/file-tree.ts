@@ -2,7 +2,7 @@ import type { FileSystemTree } from "@webcontainer/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 
 // Apply the same exclusions on first mount and on every live edit.
-const excluded = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.git|\.ssh|\.aws|node_modules|.*\.(?:pem|key|p12|pfx)|__proto__|constructor|\.{1,2})$/i;
+export const excluded = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.git|\.ssh|\.aws|node_modules|.*\.(?:pem|key|p12|pfx)|__proto__|constructor|\.{1,2})$/i;
 
 export function previewFiles(files: Doc<"files">[]) {
   const byId = new Map(files.map(file => [file._id, file]));

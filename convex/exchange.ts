@@ -32,7 +32,7 @@ export const importFiles = mutation({
     validate(files);
     if (!name.trim() || name.length > 100) throw new ConvexError("Enter a name of 1–100 characters.");
     const updatedAt = Date.now();
-    const projectId = await ctx.db.insert("projects", { name: name.trim(), ownerId, updatedAt });
+    const projectId = await ctx.db.insert("projects", { name: name.trim(), ownerId, updatedAt, importStatus: "completed" });
     const dirs = new Map<string, Id<"files">>();
     const names = new Set(files.map(f => f.path));
     for (const file of files) {

@@ -120,7 +120,7 @@ export const duplicate = mutation({
     const source = await requireOwner(ctx, id);
     const updatedAt = Date.now();
     const projectId = await ctx.db.insert("projects", {
-      ownerId: source.ownerId, name: source.name.slice(0, 93) + " (copy)", settings: source.settings, updatedAt,
+      importStatus: source.importStatus, ownerId: source.ownerId, name: source.name.slice(0, 93) + " (copy)", settings: source.settings, updatedAt,
     });
     const ids = new Map<Id<"files">, Id<"files">>();
     // The project index returns files in creation order, parents before children.
@@ -141,6 +141,8 @@ export const trash = mutation({
   args: projectArgs,
   handler: async (ctx, { id }) => {
     await requireOwner(ctx, id);
+    const snapshot = await ctx.db.query("snapshots").withIndex("by_project", q => q.eq("projectId", id)).first();
+    if (snapshot) await ctx.db.delete("snapshots", snapshot._id);
     await ctx.db.patch("projects", id, { deletedAt: Date.now() });
   },
 });

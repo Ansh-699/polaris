@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMobile } from "@/hooks/use-mobile";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { useProject } from "../hooks/use-projects";
@@ -22,6 +23,7 @@ export const ProjectIdLayout = ({
   children: React.ReactNode;
   projectId: Id<"projects">;
 }) => {
+  const mobile = useIsMobile();
   const { userId } = useAuth();
   const project = useProject(projectId);
   if (project === undefined) return <main className="p-8" role="status">Opening workspace…</main>;
@@ -34,7 +36,7 @@ export const ProjectIdLayout = ({
     <div className="w-full h-dvh flex flex-col">
       <Navbar projectId={projectId} />
       <div className="flex-1 overflow-hidden">
-        {process.env.NEXT_PUBLIC_AI_ENABLED === "true" && project.ownerId === userId ? (
+        {process.env.NEXT_PUBLIC_AI_ENABLED === "true" && !mobile && project.ownerId === userId ? (
           <Allotment
             className="flex-1"
             defaultSizes={[
