@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { ArchiveRestore, Copy, File, Folder, History, Search, Trash2, Users } from "lucide-react";
+import { ArchiveRestore, Copy, File, Folder, HardDrive, History, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DeviceStorage } from "@/features/tools/device-storage";
 import { FileSearch } from "@/features/tools/file-search";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,7 @@ import { useFile } from "../hooks/use-files";
 import { useProject } from "../hooks/use-projects";
 
 type Props = { projectId: Id<"projects"> };
-const tabs = { Search, History, Trash: Trash2, Access: Users };
+const tabs = { Search, History, Trash: Trash2, Access: Users, Storage: HardDrive };
 
 export function WorkspaceTools({ projectId }: Props) {
   const [open, setOpen] = useState(false);
@@ -39,9 +40,19 @@ export function WorkspaceTools({ projectId }: Props) {
       setTab("Search");
       requestAnimationFrame(() => input.current?.select());
     }
+    function activate(event: Event) {
+      const detail = (event as CustomEvent<{ projectId: string; tab: string }>).detail;
+      if (detail.projectId !== projectId || !Object.hasOwn(tabs, detail.tab)) return;
+      setTab(detail.tab);
+      setOpen(true);
+    }
+    window.addEventListener("polaris:tool", activate);
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+    return () => {
+      window.removeEventListener("polaris:tool", activate);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, [projectId]);
 
   return (
     <Dialog open={open} onOpenChange={value => {
@@ -56,10 +67,10 @@ export function WorkspaceTools({ projectId }: Props) {
       </DialogTrigger>
       <DialogContent aria-describedby={undefined} className="max-h-[90dvh] w-[calc(100%-2rem)] grid-cols-1 gap-0 overflow-y-auto p-0 text-sm sm:max-w-3xl"
         onCloseAutoFocus={event => { if (jumping.current) event.preventDefault(); jumping.current = false; }}
-        onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }}>
+        onOpenAutoFocus={event => { if (input.current) { event.preventDefault(); input.current.focus(); } }}>
         <DialogTitle className="sr-only">Workspace tools</DialogTitle>
-        <Tabs value={tab} onValueChange={setTab} className="gap-0">
-          <TabsList aria-label="Workspace tools" className="h-12 w-full justify-start rounded-none border-b bg-sidebar pl-1 pr-10">
+        <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-0">
+          <TabsList aria-label="Workspace tools" className="h-12 w-[calc(100%-2.25rem)] justify-start overflow-x-auto rounded-none border-b bg-sidebar pl-1 [scrollbar-width:thin]">
             {Object.entries(tabs).map(([name, Icon]) => (
               <TabsTrigger key={name} value={name}
                 className="h-8 px-1 text-xs dark:data-[state=active]:bg-primary/10 dark:data-[state=active]:text-primary sm:flex-none sm:px-3 sm:text-sm">
@@ -75,6 +86,9 @@ export function WorkspaceTools({ projectId }: Props) {
             <FileHistory projectId={projectId} />
           </TabsContent>
           <TabsContent value="Trash" className="px-4"><Trash projectId={projectId} /></TabsContent>
+          <TabsContent value="Storage" className="min-w-0 p-4">
+            <DeviceStorage projectId={projectId} close={() => setOpen(false)} />
+          </TabsContent>
           <TabsContent value="Access" className="grid grid-cols-1 gap-4 p-4"><Access projectId={projectId} /></TabsContent>
         </Tabs>
       </DialogContent>
