@@ -7,6 +7,7 @@ export default defineSchema({
     ownerId: v.string(),
     starter: v.optional(v.boolean()),
     pinned: v.optional(v.boolean()),
+    playgroundKey: v.optional(v.string()),
     deletedAt: v.optional(v.number()),
     updatedAt: v.number(),
     importStatus: v.optional(
@@ -32,6 +33,26 @@ export default defineSchema({
       })
     ),
   }).index("by_owner", ["ownerId"]),
+
+  checkpoints: defineTable({
+    projectId: v.id("projects"),
+    name: v.string(),
+    settings: v.optional(v.object({ installCommand: v.optional(v.string()), devCommand: v.optional(v.string()) })),
+    files: v.array(v.object({
+      _id: v.id("files"), parentId: v.optional(v.id("files")), name: v.string(),
+      type: v.union(v.literal("file"), v.literal("folder")),
+      content: v.optional(v.string()), storageId: v.optional(v.id("_storage")),
+    })),
+  }).index("by_project", ["projectId"]),
+
+  invitations: defineTable({
+    projectId: v.id("projects"), expires: v.number(),
+  }).index("by_project", ["projectId"]),
+
+  presence: defineTable({
+    projectId: v.id("projects"), userId: v.string(), name: v.string(),
+    fileId: v.optional(v.id("files")), line: v.number(), column: v.number(), seen: v.number(),
+  }).index("by_project_user", ["projectId", "userId"]),
 
   collaborators: defineTable({
     projectId: v.id("projects"),

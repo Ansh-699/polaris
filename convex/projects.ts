@@ -1,6 +1,6 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { findProject, membership, requireOwner, sharedProject, verifyAuth } from "./auth";
 import { activeFiles } from "./files";
@@ -122,9 +122,16 @@ export const duplicate = mutation({
     const projectId = await ctx.db.insert("projects", {
       importStatus: source.importStatus, ownerId: source.ownerId, name: source.name.slice(0, 93) + " (copy)", settings: source.settings, updatedAt,
     });
+    await copyTree(ctx, projectId, await activeFiles(ctx, id));
+    return projectId;
+  },
+});
+
+async function copyTree(ctx: MutationCtx, projectId: Id<"projects">, files: Doc<"checkpoints">["files"]) {
+    const updatedAt = Date.now();
     const ids = new Map<Id<"files">, Id<"files">>();
     // The project index returns files in creation order, parents before children.
-    for (const file of await activeFiles(ctx, id)) {
+    for (const file of files) {
       const parentId = file.parentId && ids.get(file.parentId);
       if (file.parentId && !parentId) throw new Error("Cannot copy a file with a missing parent");
       const { name, type, content, storageId } = file;
@@ -133,9 +140,7 @@ export const duplicate = mutation({
       });
       ids.set(file._id, copy);
     }
-    return projectId;
-  },
-});
+}
 
 export const trash = mutation({
   args: projectArgs,
@@ -143,6 +148,8 @@ export const trash = mutation({
     await requireOwner(ctx, id);
     const snapshot = await ctx.db.query("snapshots").withIndex("by_project", q => q.eq("projectId", id)).first();
     if (snapshot) await ctx.db.delete("snapshots", snapshot._id);
+    const invite = await ctx.db.query("invitations").withIndex("by_project", q => q.eq("projectId", id)).first();
+    if (invite) await ctx.db.delete("invitations", invite._id);
     await ctx.db.patch("projects", id, { deletedAt: Date.now() });
   },
 });
@@ -198,5 +205,77 @@ export const revoke = mutation({
     await requireOwner(ctx, id);
     const member = await membership(ctx, id, userId);
     if (member) await ctx.db.delete("collaborators", member._id);
+  },
+});
+
+export const keepPlayground = mutation({
+  args: { key: v.string(), app: v.string(), css: v.string(), typescript: v.optional(v.boolean()) },
+  handler: async (ctx, { key, app, css, typescript }) => {
+    const { subject } = await verifyAuth(ctx);
+    if (!/^[a-zA-Z0-9-]{16,80}$/.test(key) || new TextEncoder().encode(app + css).length > 750000)
+      throw new ConvexError("Check the playground draft. Both files must fit within 750 KB.");
+    const prior = await ctx.db.query("projects").withIndex("by_owner", q => q.eq("ownerId", subject))
+      .filter(q => q.eq(q.field("playgroundKey"), key)).first();
+    if (prior) {
+      if (prior.deletedAt !== undefined) throw new ConvexError("This project is in Trash. Restore it first.");
+      return prior._id;
+    }
+    const source: Record<string, string> = { ...templates.react, "App.jsx": app, "styles.css": css };
+    if (typescript) {
+      source["App.tsx"] = app;
+      delete source["App.jsx"];
+      source["main.jsx"] = source["main.jsx"].replace("./App.jsx", "./App.tsx");
+    }
+    const id = await createProject(ctx, subject, "My playground", source);
+    await ctx.db.patch("projects", id, { playgroundKey: key, importStatus: "completed" });
+    return id;
+  },
+});
+
+export const checkpoints = query({
+  args: projectArgs,
+  handler: async (ctx, { id }) => {
+    await requireOwner(ctx, id);
+    const rows = await ctx.db.query("checkpoints").withIndex("by_project", q => q.eq("projectId", id)).order("desc").collect();
+    return rows.map(({ _id, name, _creationTime, files }) => ({ _id, name, _creationTime, count: files.length }));
+  },
+});
+
+export const checkpoint = mutation({
+  args: { ...projectArgs, name: v.string() },
+  handler: async (ctx, { id, name }) => {
+    const { settings } = await requireOwner(ctx, id);
+    const rows = await ctx.db.query("checkpoints").withIndex("by_project", q => q.eq("projectId", id)).take(10);
+    if (rows.length >= 10) throw new ConvexError("Delete an older checkpoint to keep another.");
+    const files = (await activeFiles(ctx, id)).map(({ _id, name, parentId, type, content, storageId }) =>
+      ({ _id, name, parentId, type, content, storageId }));
+    if (files.length > 500 || new TextEncoder().encode(JSON.stringify(files)).length > 750000)
+      throw new ConvexError("A checkpoint fits 500 entries and 750 KB. Download a ZIP for larger projects.");
+    await ctx.db.insert("checkpoints", { projectId: id, name: projectName(name), settings, files });
+  },
+});
+
+export const restoreCheckpoint = mutation({
+  args: { id: v.id("checkpoints") },
+  handler: async (ctx, { id }) => {
+    const row = await ctx.db.get("checkpoints", id);
+    if (!row) throw new ConvexError("Checkpoint no longer available.");
+    const { ownerId, name } = await requireOwner(ctx, row.projectId);
+    const copy = await ctx.db.insert("projects", {
+      ownerId, name: (name + " · " + row.name).slice(0, 100),
+      importStatus: "completed", settings: row.settings, updatedAt: Date.now(),
+    });
+    await copyTree(ctx, copy, row.files);
+    return copy;
+  },
+});
+
+export const deleteCheckpoint = mutation({
+  args: { id: v.id("checkpoints") },
+  handler: async (ctx, { id }) => {
+    const row = await ctx.db.get("checkpoints", id);
+    if (!row) return;
+    await requireOwner(ctx, row.projectId);
+    await ctx.db.delete("checkpoints", id);
   },
 });
