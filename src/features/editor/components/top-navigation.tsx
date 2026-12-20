@@ -33,8 +33,6 @@ const Tab = ({
 
   return (
     <div
-      onClick={() => setActiveTab(fileId)}
-      onDoubleClick={() => openFile(fileId, { pinned: true })}
       className={cn(
         "flex items-center gap-2 h-8.75 pl-2 pr-1.5 cursor-pointer text-muted-foreground group border-y border-x border-transparent hover:bg-accent/30",
         isActive &&
@@ -42,6 +40,11 @@ const Tab = ({
         isFirst && "border-l-transparent!"
       )}
     >
+      <button type="button" className="flex h-full items-center gap-2"
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => setActiveTab(fileId)}
+        onDoubleClick={() => openFile(fileId, { pinned: true })}
+      >
       {file === undefined ? (
         <Spinner className="text-ring" />
       ) : (
@@ -53,21 +56,13 @@ const Tab = ({
       )}>
         {fileName}
       </span>
+      </button>
       <button
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          closeTab(fileId);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            e.stopPropagation();
-            closeTab(fileId);
-          }
-        }}
+        type="button"
+        aria-label={"Close " + fileName}
+        onClick={() => closeTab(fileId)}
         className={cn(
-          "p-0.5 rounded-sm hover:bg-white/10 opacity-0 group-hover:opacity-100",
+          "p-0.5 rounded-sm hover:bg-white/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
           isActive && "opacity-100"
         )}
       >

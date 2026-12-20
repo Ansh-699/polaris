@@ -1,72 +1,116 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useRef, useState } from "react";
 import { EditorView, keymap } from "@codemirror/view";
+import { Transaction } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { indentWithTab } from "@codemirror/commands";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
-
-import { createAutosave } from "../autosave";
+import { useAuth } from "@clerk/nextjs";
+import { useMutation } from "convex/react";
+import { useConvexConnectionState } from "convex/react";
+import { toast } from "sonner";
+import { Download } from "lucide-react";
+import { api } from "../../../../convex/_generated/api";
+import type { Doc } from "../../../../convex/_generated/dataModel";
+import { createDraft, type SaveState } from "../draft";
 import { minimap } from "../extensions/minimap";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
 import { customSetup } from "../extensions/custom-setup";
+import { diagnostics } from "../extensions/diagnostics";
 import { suggestion } from "../extensions/suggestion";
 import { quickEdit } from "../extensions/quick-edit";
 import { selectionTooltip } from "../extensions/selection-tooltip";
 
-interface Props {
-  fileName: string;
-  initialValue?: string;
-  onSave: (value: string) => void;
-}
-
-export const CodeEditor = ({ 
-  fileName, 
-  initialValue = "",
-  onSave
-}: Props) => {
-  const editorRef = useRef<HTMLDivElement>(null);
+export function CodeEditor({ file }: { file: Doc<"files"> }) {
+  const editor = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-
-  const languageExtension = useMemo(() => {
-    return getLanguageExtension(fileName)
-  }, [fileName])
+  const draft = useRef<ReturnType<typeof createDraft> | null>(null);
+  const { userId } = useAuth();
+  const { isWebSocketConnected } = useConvexConnectionState();
+  const update = useMutation(api.files.updateFile);
+  const [status, setStatus] = useState<SaveState>("Saved");
+  const blocked = ["Conflict", "Recovered draft", "Save failed"].includes(status);
 
   useEffect(() => {
-    if (!editorRef.current) return;
-
-    const autosave = createAutosave(onSave);
+    if (!editor.current || !userId) return;
+    const name = file.name;
     const view = new EditorView({
-      doc: initialValue,
-      parent: editorRef.current,
+      doc: file.content ?? "",
+      parent: editor.current,
       extensions: [
-        oneDark,
-        customTheme,
-        customSetup,
-        languageExtension,
+        oneDark, customTheme, customSetup, getLanguageExtension(name), diagnostics(name),
+        EditorView.contentAttributes.of({ "aria-label": "Edit " + name }),
         process.env.NEXT_PUBLIC_AI_ENABLED === "true"
-          ? [suggestion(fileName), quickEdit(fileName), selectionTooltip()]
-          : [],
-        keymap.of([indentWithTab]),
-        minimap(),
-        indentationMarkers(),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            autosave.edit(update.state.doc.toString());
+          ? [suggestion(name), quickEdit(name), selectionTooltip()] : [],
+        keymap.of([indentWithTab, { key: "Mod-s", run: () => { void draft.current?.flush(); return true; } }]),
+        minimap(), indentationMarkers(),
+        EditorView.updateListener.of((change) => {
+          if (change.docChanged && !change.transactions.some(t => t.annotation(Transaction.remote))) {
+            draft.current?.edit(change.state.doc.toString());
           }
-        })
+        }),
       ],
     });
-
     viewRef.current = view;
-
+    const session = createDraft(
+      { content: file.content ?? "", revision: file.revision ?? 0 },
+      "polaris.draft." + userId + "." + file._id,
+      (content, expectedRevision) => update({ id: file._id, content, expectedRevision }),
+      (text) => {
+        if (viewRef.current !== view || view.state.doc.toString() === text) return;
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text },
+          annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
+        });
+      },
+      (state) => {
+        if (viewRef.current === view) setStatus(state);
+        else if (state === "Save failed") toast.error("Reopen " + name + " to recover unsaved edits.");
+      }
+    );
+    draft.current = session;
+    const flush = () => void session.flush();
+    window.addEventListener("pagehide", flush);
     return () => {
-      autosave.flush();
+      window.removeEventListener("pagehide", flush);
+      viewRef.current = null;
+      draft.current = null;
+      session.close();
       view.destroy();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor and its save callback are keyed by file ID
-  }, [languageExtension]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a separate effect synchronizes revisions without resetting undo or selection
+  }, [file._id, file.name, userId, update]);
+
+  useEffect(() => {
+    draft.current?.update({ content: file.content ?? "", revision: file.revision ?? 0 });
+  }, [file.content, file.revision]);
+
+  function download() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([viewRef.current?.state.doc.toString() ?? ""]));
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
 
   return (
-    <div ref={editorRef} className="size-full pl-4 bg-background" />
+    <div className="flex size-full min-w-0 flex-col">
+      <div ref={editor} className="min-h-0 flex-1 overflow-hidden" />
+      <div className="flex flex-wrap items-center gap-3 border-t bg-sidebar px-3 py-1 text-xs text-muted-foreground">
+        <span role="status" className={blocked ? "text-amber-300" : undefined}>
+          {!isWebSocketConnected && "Offline · "}{status}
+        </span>
+        {blocked && <>
+          <button className="underline" onClick={() => {
+            if (status !== "Conflict" || confirm("Replace the latest shared version with this draft?")) draft.current?.useLocal();
+          }}>{status === "Conflict" ? "Replace shared version" : "Save draft"}</button>
+          <button className="underline" onClick={() => {
+            if (confirm("Discard this local draft and load the latest saved version?")) draft.current?.useRemote();
+          }}>Discard draft</button>
+          <button className="underline" onClick={() => navigator.clipboard.writeText(viewRef.current?.state.doc.toString() ?? "").catch(() => toast.error("Download the file to keep your edits."))}>Copy text</button>
+        </>}
+        <button onClick={download} className="ml-auto inline-flex items-center gap-1.5 py-1 hover:text-foreground"><Download size={14}/>Download file</button>
+      </div>
+    </div>
   );
-};
+}
