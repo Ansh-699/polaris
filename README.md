@@ -34,6 +34,12 @@ Switch **Learning path** to practice JavaScript, TypeScript or Tailwind. Each pa
 
 **Before closing the tab**, choose **Sign in to save**, review the two files and select **Save as project**. Polaris creates a private project with your edits.
 
+<details>
+<summary>Tour the four learning paths</summary>
+
+![React, TypeScript, JavaScript and Tailwind exercises running in the browser](docs/lessons.gif)
+</details>
+
 ## Work on a saved project
 
 Use desktop Chrome or Edge for Node.js previews. Choose **New project** for React + Vite, React + TS, Tailwind CSS, HTML + JS, Node.js or Blank. You can also [import a ZIP](docs/README.md#zip-transfers).
