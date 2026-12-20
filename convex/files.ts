@@ -209,11 +209,37 @@ export async function saveContent(
   return revision + 1;
 }
 
+const changeArgs = { ...idArgs, content: v.string(), expectedRevision: v.number() };
+
 export const updateFile = mutation({
-  args: { ...idArgs, content: v.string(), expectedRevision: v.number() },
+  args: changeArgs,
   handler: async (ctx, { id, content, expectedRevision }) => {
     const file = await requireFile(ctx, id);
     return saveContent(ctx, file, content, expectedRevision, (await verifyAuth(ctx)).subject);
+  },
+});
+
+// One transaction keeps a stale file from applying only part of a reviewed change.
+export const replaceFiles = mutation({
+  args: { ...projectArgs, changes: v.array(v.object(changeArgs)) },
+  handler: async (ctx, { projectId, changes }) => {
+    await requireProject(ctx, projectId);
+    const { subject } = await verifyAuth(ctx);
+    const encoder = new TextEncoder();
+    if (!changes.length || changes.length > 100 ||
+        changes.reduce((size, change) => size + encoder.encode(change.content).length, 0) > 750_000) {
+      throw new ConvexError("Select 1–100 text files totaling at most 750 KB.");
+    }
+    if (new Set(changes.map(change => change.id)).size !== changes.length) {
+      throw new ConvexError("Select each file only once.");
+    }
+    for (const { id, content, expectedRevision } of changes) {
+      const file = await ctx.db.get("files", id);
+      if (!file || file.projectId !== projectId || file.trashRootId || file.storageId || file.type !== "file") {
+        throw new ConvexError("A selected file is unavailable. Refresh the preview and try again.");
+      }
+      await saveContent(ctx, file, content, expectedRevision, subject);
+    }
   },
 });
 

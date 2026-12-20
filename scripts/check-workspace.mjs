@@ -112,3 +112,22 @@ assert.equal(demo.projectId, undefined);
 await assert.rejects(editor.mutation(api.exchange.revoke, link));
 await owner.mutation(api.exchange.revoke, link);
 assert.equal(await db.query(api.exchange.read, link), null);
+
+const batch = await owner.mutation(projects.create, { name: "Atomic edits" });
+const changes = await Promise.all(["a.js", "b.js"].map(async name => ({
+  id: await owner.mutation(files.createFile, { name, projectId: batch, content: "original" }),
+  content: "reviewed", expectedRevision: 0,
+})));
+const replace = { projectId: batch, changes };
+await assert.rejects(editor.mutation(files.replaceFiles, replace));
+await assert.rejects(owner.mutation(files.replaceFiles, { ...replace, projectId }), /unavailable/);
+await assert.rejects(owner.mutation(files.replaceFiles, { ...replace, changes: [changes[0], changes[0]] }), /once/);
+await assert.rejects(owner.mutation(files.replaceFiles, {
+  ...replace, changes: [changes[0], { ...changes[1], expectedRevision: 1 }],
+}), /changed/);
+assert.equal((await owner.query(files.getFile, { id: changes[0].id })).content, "original");
+await owner.mutation(files.replaceFiles, replace);
+for (const { id } of changes) {
+  assert.equal((await owner.query(files.getFile, { id })).content, "reviewed");
+  assert.equal((await owner.query(files.history, { id }))[0].content, "original");
+}
