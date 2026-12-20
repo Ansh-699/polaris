@@ -5,7 +5,7 @@
 <h1 align="center">Polaris</h1>
 
 <p align="center">
-  Practice React without signing in, or build and share a Node.js project in your browser.
+  Practice frontend skills, build a Node.js project and share a working copy from your browser.
 </p>
 
 <p align="center">
@@ -30,7 +30,9 @@ Open the [playground](https://polaris.ansht.in/play), change the heading in `App
 
 [![Polaris React playground with App.jsx, a live preview and three challenges](docs/playground.png)](https://polaris.ansht.in/play)
 
-**Guest edits last until you leave or refresh the page.** To keep them, [sign in](https://polaris.ansht.in), open **React starter** and copy your changes to `App.jsx` and `styles.css`.
+Switch **Learning path** to practice JavaScript, TypeScript or Tailwind. Each path has three [guided exercises](docs/README.md#guest-playground). Drafts survive a refresh in this tab when browser storage is available.
+
+**Before closing the tab**, choose **Sign in to save**, review the two files and select **Save as project**. Polaris creates a private project with your edits.
 
 ## Work on a saved project
 
@@ -38,15 +40,16 @@ Use desktop Chrome or Edge for Node.js previews. Choose **New project** for Reac
 
 | Task | Where to go |
 | --- | --- |
-| Organize projects | Find a project with `Ctrl+K` or `⌘K`. Use its menu to pin, duplicate or move it to **Trash**. |
-| Edit and preview | Drag the divider in **Split**. Use **Logs** to follow startup, **Shell** for temporary commands and **Packages** to manage npm dependencies as the owner. |
-| Find or recover code | Press `Ctrl+Shift+F` or `⌘Shift+F` to search paths and code. Open **Tools → History** to compare revisions or **Tools → Trash** to restore files. |
-| Invite an editor | In **Tools → Access**, the owner can add or remove collaborators by Clerk ID. |
-| Share a copy | Owners can use **Share** to [publish a read-only snapshot](docs/README.md#public-snapshots), download a ZIP or send a public GitHub repository URL to Vercel. |
+| Find a project | Take the workspace tour, switch between the list and thumbnail grid or search with `Ctrl+K` or `⌘K`. |
+| Resume editing | Reopen your tabs and cursor positions on the same device. Press `F1` for the command palette, editor settings and focus mode. |
+| Run code | Choose **Split**. Follow error locations in **Logs** or [save selected shell edits](docs/README.md#shell-and-packages) before restarting. |
+| Find and recover code | Use **Tools → Search** to jump to matches and preview replacements. In **History**, restore a file revision or [open a checkpoint as a private copy](docs/README.md#workspace-tools). |
+| Edit together | Create a [single-use invitation](docs/README.md#edit-together) in **Tools → Access**. See who’s online and where they’re editing. |
+| Share a copy | Use **Share** to publish a [read-only snapshot](docs/README.md#public-snapshots), download a ZIP or send a public GitHub URL to Vercel. Visitors can remix a snapshot in their own workspace. |
 
 ## Architecture
 
-Next.js serves two browser runtimes. The playground bundles React and a JSX transform. Saved projects and runnable snapshots use WebContainers to install packages and start a Node.js server on the visitor’s device.
+Next.js serves two browser runtimes. The playground bundles React and transforms JSX and TSX with Sucrase. Saved projects and runnable snapshots use WebContainers to install packages and start a Node.js server on the visitor’s device.
 
 ```mermaid
 flowchart TB
@@ -55,11 +58,14 @@ flowchart TB
     V --> S
     subgraph Browser["Browser tab"]
         G["Guest playground"] --> R["Sandboxed React preview"]
-        E["Project editor"] -->|Saved files| W["WebContainer"]
+        G -->|Save after sign-in| E["Project editor"]
+        E -->|Saved files| W["WebContainer"]
+        W -->|Review shell changes| E
         S["Read-only snapshot"] -->|Run after review| W
     end
     C["Clerk"] -->|Session and token| E
-    E <-->|Files and revisions| D[("Convex")]
+    S -->|Remix privately| E
+    E <-->|Files, revisions and presence| D[("Convex")]
     D -->|Published files| S
     classDef app fill:#102552,stroke:#5795ED,color:#F5F9FF
     classDef data fill:#E1EDFF,stroke:#165BB6,color:#0B2950
@@ -73,11 +79,11 @@ The editor queues [autosaves](docs/README.md#autosave) and checks file revisions
 
 | Component | Responsibility |
 | --- | --- |
-| [Playground](src/features/playground/) | Runs JSX and the challenge checks in a sandboxed frame. |
+| [Playground](src/features/playground/) | Runs JSX, TSX and challenge checks in a sandboxed frame. |
 | [Projects](src/features/projects/) and [editor](src/features/editor/) | Manage the workspace, CodeMirror, search, history and draft recovery. |
 | [Preview](src/features/preview/) | Mounts project files, starts Node.js and connects the terminal and npm controls. |
 | [Exchange](src/features/exchange/) | Reviews ZIP files and snapshot selections, and validates Vercel repository URLs. |
-| [Convex](convex/) | Checks project access and stores files, revisions, collaborators and snapshots. |
+| [Convex](convex/) | Checks project access and stores files, revisions, checkpoints, invitations and snapshots. |
 
 ## Setup
 
@@ -102,7 +108,7 @@ In another terminal, run `npm run dev` and open [localhost:3000](http://localhos
 
 ## Display preferences
 
-Open the [guide](https://polaris.ansht.in/guide) to enable a high contrast theme. The setting stays in this browser.
+Open [the guide](https://polaris.ansht.in/guide) to enable high contrast. Inside a text file, open **Editor settings** to choose a theme, font, size, indentation, line wrapping and minimap visibility.
 
 ## Checks
 
@@ -117,6 +123,8 @@ node scripts/check-autosave.mjs
 npx tsx scripts/check-draft.ts
 node --import tsx scripts/check-templates.mjs
 node src/features/preview/check-preview.mjs
+node src/features/preview/check-shell.mjs
+node src/features/editor/check-tabs.mjs
 node src/features/tools/check-search.mjs
 node --import tsx src/features/exchange/check-archive.mjs
 npm run build
