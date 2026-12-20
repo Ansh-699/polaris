@@ -40,8 +40,10 @@ export const TreeItemWrapper = ({
         <button
           onClick={onClick}
           onDoubleClick={onDoubleClick}
+          aria-current={isActive ? "page" : undefined}
+          aria-keyshortcuts="F2"
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "F2") {
               e.preventDefault();
               onRename?.();
             }
@@ -82,17 +84,14 @@ export const TreeItemWrapper = ({
         >
           Rename...
           <ContextMenuShortcut>
-            Enter
+            F2
           </ContextMenuShortcut>
         </ContextMenuItem>
          <ContextMenuItem 
           onClick={onDelete}
           className="text-sm"
         >
-          Delete Permanently
-          <ContextMenuShortcut>
-            ⌘Backspace
-          </ContextMenuShortcut>
+          Move to trash
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

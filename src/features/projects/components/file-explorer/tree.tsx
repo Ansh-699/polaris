@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { ChevronRightIcon } from "lucide-react";
 import { FileIcon, FolderIcon } from "@react-symbols/icons/utils";
@@ -60,7 +61,7 @@ export const Tree = ({
       return;
     }
 
-    renameFile({ id: item._id, newName });
+    renameFile({ id: item._id, newName }).catch(() => toast.error("Rename failed. Check the name and try again."));
   };
 
   const handleCreate = (name: string) => {
@@ -72,13 +73,13 @@ export const Tree = ({
         name,
         content: "",
         parentId: item._id,
-      });
+      }).then(id => openFile(id, { pinned: true })).catch(() => toast.error("File creation failed. Check the name and try again."));
     } else {
       createFolder({
         projectId,
         name,
         parentId: item._id,
-      });
+      }).catch(() => toast.error("Folder creation failed. Check the name and try again."));
     }
   };
 
@@ -112,8 +113,7 @@ export const Tree = ({
         onDoubleClick={() => openFile(item._id, { pinned: true })}
         onRename={() => setIsRenaming(true)}
         onDelete={() => {
-          closeTab(item._id);
-          deleteFile({ id: item._id })
+          deleteFile({ id: item._id }).then(() => closeTab(item._id)).catch(() => toast.error("Couldn’t move this file to the trash."));
         }}
       >
         <FileIcon fileName={fileName} autoAssign className="size-4" />
@@ -208,7 +208,7 @@ export const Tree = ({
         onClick={() => setIsOpen((value) => !value)}
         onRename={() => setIsRenaming(true)}
         onDelete={() => {
-          deleteFile({ id: item._id })
+          deleteFile({ id: item._id }).catch(() => toast.error("Couldn’t move this folder to the trash."));
         }}
         onCreateFile={() => startCreating("file")}
         onCreateFolder={() => startCreating("folder")}

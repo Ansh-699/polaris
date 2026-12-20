@@ -1,73 +1,66 @@
-import React from "react";
+import { Fragment, useEffect, useRef } from "react";
+import { ChevronDown, Files } from "lucide-react";
 import { FileIcon } from "@react-symbols/icons/utils";
 
-import { useFilePath } from "@/features/projects/hooks/use-files";
-import { useEditor } from "@/features/editor/hooks/use-editor"
+import { Breadcrumb, BreadcrumbItem, BreadcrumbPage, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useFilePath, useFiles } from "@/features/projects/hooks/use-files";
+import { filePaths } from "@/features/tools/search";
+import { useEditor } from "../hooks/use-editor";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbPage,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+export function FileBreadcrumbs({ projectId }: { projectId: Id<"projects"> }) {
+  const { activeTabId, openFile } = useEditor(projectId);
+  const path = useFilePath(activeTabId);
+  const files = useFiles(projectId);
+  const paths = filePaths(files ?? []);
+  const bar = useRef<HTMLElement>(null);
 
-import { Id } from "../../../../convex/_generated/dataModel";
+  useEffect(() => {
+    if (bar.current) bar.current.scrollLeft = bar.current.scrollWidth;
+  }, [path]);
 
-export const FileBreadcrumbs = ({
-  projectId,
-}: {
-  projectId: Id<"projects">;
-}) => {
-  const { activeTabId } = useEditor(projectId);
-  const filePath = useFilePath(activeTabId);
-
-  if (filePath === undefined || !activeTabId) {
-    return (
-      <div className="p-2 bg-background pl-4 border-b">
-        <Breadcrumb>
-          <BreadcrumbList className="sm:gap-0.5 gap-0.5">
-            <BreadcrumbItem className="text-sm">
-              <BreadcrumbPage>&nbsp;</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-    );
-  }
+  if (!path?.length) return <div className="h-9 shrink-0 border-b" />;
 
   return (
-    <div className="p-2 bg-background pl-4 border-b">
-      <Breadcrumb>
-        <BreadcrumbList className="sm:gap-0.5 gap-0.5">
-          {filePath.map((item, index) => {
-            const isLast = index === filePath.length - 1;
-
-            return (
-              <React.Fragment key={item._id}>
-                <BreadcrumbItem className="text-sm">
-                  {isLast ? (
-                    <BreadcrumbPage className="flex items-center gap-1">
-                      <FileIcon
-                        fileName={item.name}
-                        autoAssign
-                        className="size-4"
-                      />
-                      {item.name}
-                    </BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink href="#">
-                      {item.name}
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-                {!isLast && <BreadcrumbSeparator />}
-              </React.Fragment>
-            )
-          })}
-        </BreadcrumbList>
-      </Breadcrumb>
-    </div>
+    <Breadcrumb ref={bar} className="shrink-0 overflow-x-auto border-b px-2 [scrollbar-width:thin]">
+      <BreadcrumbList className="h-9 w-max flex-nowrap gap-0.5 sm:gap-0.5">
+        {[{ _id: null, name: "Files" }, ...path.slice(0, -1)].map(item => {
+          const prefix = item._id ? paths.get(item._id) + "/" : "";
+          return (
+            <Fragment key={item._id ?? "root"}>
+              <BreadcrumbItem>
+                <DropdownMenu>
+                  <DropdownMenuTrigger aria-label={"Browse " + item.name}
+                    className="flex h-8 items-center gap-1 rounded px-1.5 text-xs hover:bg-accent hover:text-foreground">
+                    {item._id ? <span className="max-w-40 truncate">{item.name}</span> : <Files size={15} />}
+                    <ChevronDown size={12} />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-[55dvh] max-w-[min(90vw,28rem)]">
+                    {files?.filter(file => file.type === "file" && paths.get(file._id)?.startsWith(prefix))
+                      .sort((a, b) => paths.get(a._id)!.localeCompare(paths.get(b._id)!))
+                      .map(file => (
+                        <DropdownMenuItem key={file._id} aria-current={file._id === activeTabId ? "page" : undefined}
+                          className="aria-[current=page]:text-primary [@media(pointer:coarse)]:min-h-10"
+                          onSelect={() => openFile(file._id, { pinned: true })}>
+                          <FileIcon fileName={file.name} autoAssign className="size-4" />
+                          <span className="truncate">{paths.get(file._id)?.slice(prefix.length)}</span>
+                        </DropdownMenuItem>
+                      ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+            </Fragment>
+          );
+        })}
+        <BreadcrumbItem>
+          <BreadcrumbPage className="flex items-center gap-1 px-1.5 text-xs">
+            <FileIcon fileName={path.at(-1)!.name} autoAssign className="size-4" />
+            {path.at(-1)!.name}
+          </BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
-};
+}

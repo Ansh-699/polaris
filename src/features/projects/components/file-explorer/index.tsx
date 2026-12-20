@@ -1,4 +1,6 @@
 import { useLayoutEffect, useState } from "react"
+import { useEditor } from "@/features/editor/hooks/use-editor"
+import { toast } from "sonner"
 import { useAuth } from "@clerk/nextjs"
 import { ChevronRightIcon, CopyMinusIcon, FilePlusCornerIcon, FolderPlusIcon } from "lucide-react"
 
@@ -68,6 +70,7 @@ export const FileExplorer = ({
     enabled: isOpen,
   });
 
+  const { openFile } = useEditor(projectId);
   const createFile = useCreateFile();
   const createFolder = useCreateFolder();
   const handleCreate = (name: string) => {
@@ -79,13 +82,13 @@ export const FileExplorer = ({
         name,
         content: "",
         parentId: undefined,
-      });
+      }).then(id => openFile(id, { pinned: true })).catch(() => toast.error("File creation failed. Check the name and try again."));
     } else {
       createFolder({
         projectId,
         name,
         parentId: undefined,
-      });
+      }).catch(() => toast.error("Folder creation failed. Check the name and try again."));
     }
   };
 
