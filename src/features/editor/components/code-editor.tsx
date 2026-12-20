@@ -69,10 +69,21 @@ export function CodeEditor({ file }: { file: Doc<"files"> }) {
       }
     );
     draft.current = session;
-    const flush = () => void session.flush();
+    const key = "polaris.cursor." + userId + "." + file.projectId + "." + file._id;
+    try {
+      const anchor = Number(localStorage.getItem(key));
+      if (Number.isSafeInteger(anchor) && anchor > 0) {
+        view.dispatch({ selection: { anchor: Math.min(view.state.doc.length, anchor) }, scrollIntoView: true });
+      }
+    } catch { /* Storage can be disabled. */ }
+    function rememberCursor() {
+      try { localStorage.setItem(key, String(view.state.selection.main.head)); } catch { /* Optional. */ }
+    }
+    const flush = () => { rememberCursor(); void session.flush(); };
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
+      rememberCursor();
       viewRef.current = null;
       draft.current = null;
       session.close();

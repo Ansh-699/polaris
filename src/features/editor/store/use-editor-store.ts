@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import { Id } from "../../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 
 interface TabState {
   openTabs: Id<"files">[];
@@ -14,7 +14,26 @@ const defaultTabState: TabState = {
   previewTabId: null,
 };
 
+export function restoreTabs(saved: Partial<TabState> | null, files: Doc<"files">[]): TabState {
+  const available = new Set(files.filter(file => file.type === "file" && !file.trashRootId).map(file => file._id));
+  const tabs = Array.isArray(saved?.openTabs) ? saved.openTabs : [];
+  const openTabs = [...new Set(tabs.filter(id => available.has(id)))];
+  if (!openTabs.length) {
+    const entry = ["App.jsx", "App.tsx", "server.js", "index.html"]
+      .map(name => files.find(file => !file.parentId && file.name === name && available.has(file._id)))
+      .find(Boolean);
+    if (entry) openTabs.push(entry._id);
+  }
+  return {
+    openTabs,
+    activeTabId: saved?.activeTabId && openTabs.includes(saved.activeTabId) ? saved.activeTabId : openTabs[0] ?? null,
+    previewTabId: saved?.previewTabId && openTabs.includes(saved.previewTabId) ? saved.previewTabId : null,
+  };
+}
+
 interface EditorStore {
+  moveTab: (projectId: Id<"projects">, source: Id<"files">, target: Id<"files">) => void;
+  setTabs: (projectId: Id<"projects">, state: TabState) => void;
   tabs: Map<Id<"projects">, TabState>;
   getTabState: (projectId: Id<"projects">) => TabState;
   openFile: (
@@ -29,6 +48,19 @@ interface EditorStore {
 
 export const useEditorStore = create<EditorStore>()((set, get) => ({
   tabs: new Map(),
+
+  setTabs: (projectId, state) => set({ tabs: new Map(get().tabs).set(projectId, state) }),
+
+  moveTab: (projectId, source, target) => {
+    const state = get().getTabState(projectId);
+    const openTabs = [...state.openTabs];
+    const from = openTabs.indexOf(source);
+    const to = openTabs.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    openTabs.splice(from, 1);
+    openTabs.splice(to, 0, source);
+    get().setTabs(projectId, { ...state, openTabs });
+  },
 
   getTabState: (projectId) => {
     return get().tabs.get(projectId) ?? defaultTabState;

@@ -2,12 +2,17 @@ import Image from "next/image";
 
 import { useFile } from "@/features/projects/hooks/use-files";
 
-import { CodeEditor } from "./code-editor";
+import dynamic from "next/dynamic";
 import { useEditor } from "../hooks/use-editor";
 import { TopNavigation } from "./top-navigation";
 import { FileBreadcrumbs } from "./file-breadcrumbs";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { AlertTriangleIcon } from "lucide-react";
+
+const CodeEditor = dynamic(() => import("./code-editor").then(module => module.CodeEditor), {
+  ssr: false,
+  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Loading editor…</p>,
+});
 
 export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const { activeTabId } = useEditor(projectId);

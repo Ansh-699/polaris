@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useState } from "react"
+import { useAuth } from "@clerk/nextjs"
 import { ChevronRightIcon, CopyMinusIcon, FilePlusCornerIcon, FolderPlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
-import { useEditor } from "@/features/editor/hooks/use-editor"
+import { restoreTabs, useEditorStore } from "@/features/editor/store/use-editor-store"
 import { useProject } from "../../hooks/use-projects"
 import { Id } from "../../../../../convex/_generated/dataModel"
 import { 
   useCreateFile,
   useCreateFolder,
+  useFiles,
   useFolderContents
 } from "../../hooks/use-files"
 import { CreateInput } from "./create-input"
@@ -18,17 +20,35 @@ import { LoadingRow } from "./loading-row"
 import { Tree } from "./tree"
 
 export function useOpenEntryFile(projectId: Id<"projects">) {
-  const rootFiles = useFolderContents({ projectId });
-  const { openFile, activeTabId } = useEditor(projectId);
-  const initialized = useRef<string | null>(null);
-  useEffect(() => {
-    if (!rootFiles?.length || initialized.current === projectId) return;
-    initialized.current = projectId;
-    const entry = ["App.jsx", "App.tsx", "server.js", "index.html"]
-      .map(name => rootFiles.find(file => file.type === "file" && file.name === name))
-      .find(Boolean);
-    if (entry && !activeTabId) openFile(entry._id, { pinned: true });
-  }, [rootFiles, projectId, activeTabId, openFile]);
+  const { userId } = useAuth();
+  const files = useFiles(projectId);
+
+  useLayoutEffect(() => {
+    if (!userId || !files) return;
+    const key = "polaris.tabs." + userId + "." + projectId;
+    const store = useEditorStore.getState();
+    if (!store.tabs.has(projectId) && files.length) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(key) ?? "null"); } catch { /* Use the entry file. */ }
+      store.setTabs(projectId, restoreTabs(saved, files));
+    }
+
+    const available = new Set(files.map(file => file._id));
+    for (const id of store.getTabState(projectId).openTabs) {
+      if (!available.has(id)) store.closeTab(projectId, id);
+    }
+    return useEditorStore.subscribe((state, previous) => {
+      const tabs = state.tabs.get(projectId);
+      if (!tabs || tabs === previous.tabs.get(projectId)) return;
+      try { localStorage.setItem(key, JSON.stringify(tabs)); } catch { /* Keep tabs in memory. */ }
+    });
+  }, [projectId, userId, files]);
+
+  useLayoutEffect(() => () => {
+    const tabs = new Map(useEditorStore.getState().tabs);
+    tabs.delete(projectId);
+    useEditorStore.setState({ tabs });
+  }, [projectId, userId]);
 }
 
 export const FileExplorer = ({ 
