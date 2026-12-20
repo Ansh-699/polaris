@@ -1,397 +1,239 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
-import { verifyAuth } from "./auth";
-import { Doc, Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { findProject, requireProject, verifyAuth } from "./auth";
+
+const idArgs = { id: v.id("files") };
+const projectArgs = { projectId: v.id("projects") };
+const folderArgs = { ...projectArgs, parentId: v.optional(v.id("files")) };
+const entryArgs = { ...folderArgs, name: v.string() };
+
+export function activeFiles(ctx: QueryCtx, projectId: Id<"projects">) {
+  return ctx.db.query("files")
+    .withIndex("by_project_trash", (q) => q.eq("projectId", projectId).eq("trashRootId", undefined))
+    .collect();
+}
+
+export function activeChildren(ctx: QueryCtx, projectId: Id<"projects">, parentId?: Id<"files">) {
+  return ctx.db.query("files")
+    .withIndex("by_project_parent", (q) => q.eq("projectId", projectId).eq("parentId", parentId))
+    .filter((q) => q.eq(q.field("trashRootId"), undefined))
+    .collect();
+}
+
+async function visibleFile(ctx: QueryCtx, id: Id<"files">) {
+  const file = await ctx.db.get("files", id);
+  if (!file || file.trashRootId || !await findProject(ctx, file.projectId)) return null;
+  return file;
+}
+
+async function requireFile(ctx: QueryCtx, id: Id<"files">) {
+  const file = await visibleFile(ctx, id);
+  if (!file) throw new Error("File not found");
+  return file;
+}
 
 export const getFiles = query({
-  args: { projectId: v.id("projects") },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    return await ctx.db
-      .query("files")
-      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
-      .collect();
-  },
+  args: projectArgs,
+  handler: async (ctx, { projectId }) =>
+    await findProject(ctx, projectId) ? activeFiles(ctx, projectId) : [],
 });
 
 export const getFile = query({
-  args: { id: v.id("files") },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const file = await ctx.db.get("files", args.id);
-
-     if (!file) {
-      throw new Error("File not found");
-    }
-
-    const project = await ctx.db.get("projects", file.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    return file;
-  },
+  args: idArgs,
+  handler: (ctx, { id }) => visibleFile(ctx, id),
 });
 
-/**
- * Builds the full path to a file by traversing up the parent chain.
- *
- * Input:  A file ID (e.g., the ID of "button.tsx")
- * Output: Array of ancestors from root to file: [{ _id, name: "src" }, { _id, name: "components" }, { _id, name: "button.tsx" }]
- *
- * Used for: Breadcrumbs navigation (src > components > button.tsx)
- */
 export const getFilePath = query({
-  args: { id: v.id("files") },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const file = await ctx.db.get("files", args.id);
-
-    if (!file) {
-      throw new Error("File not found");
-    }
-
-    const project = await ctx.db.get("projects", file.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    const path: { _id: string; name: string }[] = [];
-    let currentId: Id<"files"> | undefined = args.id;
-
-    while (currentId) {
-      const file = (await ctx.db.get("files", currentId)) as 
-        | Doc<"files">
-        | undefined;
-      if (!file) break;
-
+  args: idArgs,
+  handler: async (ctx, { id }) => {
+    let file = await visibleFile(ctx, id);
+    if (!file) return [];
+    const { projectId } = file;
+    const path = [];
+    while (file && file.projectId === projectId && !file.trashRootId) {
       path.unshift({ _id: file._id, name: file.name });
-      currentId = file.parentId;
+      file = file.parentId ? await ctx.db.get("files", file.parentId) : null;
     }
-
     return path;
   },
 });
 
 export const getFolderContents = query({
-  args: { 
-    projectId: v.id("projects"),
-    parentId: v.optional(v.id("files")),
-  },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    const files = await ctx.db
-      .query("files")
-      .withIndex("by_project_parent", (q) =>
-        q
-          .eq("projectId", args.projectId)
-          .eq("parentId", args.parentId)
-      )
-      .collect();
-
-    // Sort: folders first, then files, alphabetically within each group
-    return files.sort((a, b) => {
-      // Folders come before files
-      if (a.type === "folder" && b.type === "file") return -1;
-      if (a.type === "file" && b.type === "folder") return 1;
-
-      // Within same type, sort alphabetically by name
-      return a.name.localeCompare(b.name);
-    });
+  args: folderArgs,
+  handler: async (ctx, { projectId, parentId }) => {
+    if (!await findProject(ctx, projectId)) return [];
+    const files = await activeChildren(ctx, projectId, parentId);
+    return files.sort((a, b) =>
+      a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1
+    );
   },
 });
 
+type Entry = Pick<Doc<"files">, "projectId" | "parentId" | "name" | "type" | "content" | "storageId" | "authorId">;
+
+export function checkName(name: string) {
+  if (!name.trim() || name.length > 255 || name === "." || name === ".." || /[/\\]/.test(name) || name.includes("\0")) {
+    throw new ConvexError("Enter a valid file or folder name without path separators.");
+  }
+}
+
+export async function checkParent(ctx: QueryCtx, projectId: Id<"projects">, parentId?: Id<"files">) {
+  if (!parentId) return;
+  const parent = await ctx.db.get("files", parentId);
+  if (!parent || parent.type !== "folder" || parent.projectId !== projectId) {
+    throw new ConvexError("Parent folder not found.");
+  }
+  if (parent.trashRootId) throw new ConvexError("Restore the parent folder first.");
+}
+
+async function checkLocation(ctx: QueryCtx, { projectId, parentId, name }: Entry, except?: Id<"files">) {
+  checkName(name);
+  await checkParent(ctx, projectId, parentId);
+  const siblings = await activeChildren(ctx, projectId, parentId);
+  if (siblings.some((file) => file.name === name && file._id !== except)) {
+    throw new ConvexError("A file or folder with this name already exists. Rename it first.");
+  }
+}
+
+export async function insertEntry(ctx: MutationCtx, entry: Entry) {
+  await checkLocation(ctx, entry);
+  const updatedAt = Date.now();
+  const id = await ctx.db.insert("files", { ...entry, updatedAt });
+  await ctx.db.patch("projects", entry.projectId, { updatedAt });
+  return id;
+}
+
 export const createFile = mutation({
-  args: { 
-    projectId: v.id("projects"),
-    parentId: v.optional(v.id("files")),
-    name: v.string(),
-    content: v.string(),
-  },
+  args: { ...entryArgs, content: v.string() },
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    // Check if file with same name already exists in this parent folder
-    const files = await ctx.db
-      .query("files")
-      .withIndex("by_project_parent", (q) =>
-        q
-          .eq("projectId", args.projectId)
-          .eq("parentId", args.parentId)
-      )
-      .collect();
-
-    const existing = files.find(
-      (file) => file.name === args.name && file.type === "file"
-    );
-
-    if (existing) throw new Error("File already exists");
-
-    const now = Date.now();
-
-    await ctx.db.insert("files", {
-      projectId: args.projectId,
-      name: args.name,
-      content: args.content,
-      type: "file",
-      parentId: args.parentId,
-      updatedAt: now,
-    });
-
-    await ctx.db.patch("projects", args.projectId, {
-      updatedAt: now,
-    });
+    await requireProject(ctx, args.projectId);
+    return insertEntry(ctx, { ...args, type: "file", authorId: (await verifyAuth(ctx)).subject });
   },
 });
 
 export const createFolder = mutation({
-  args: { 
-    projectId: v.id("projects"),
-    parentId: v.optional(v.id("files")),
-    name: v.string(),
-  },
+  args: entryArgs,
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    // Check if folder with same name already exists in this parent folder
-    const files = await ctx.db
-      .query("files")
-      .withIndex("by_project_parent", (q) =>
-        q
-          .eq("projectId", args.projectId)
-          .eq("parentId", args.parentId)
-      )
-      .collect();
-
-    const existing = files.find(
-      (file) => file.name === args.name && file.type === "folder"
-    );
-
-    if (existing) throw new Error("Folder already exists");
-
-    const now = Date.now();
-
-    await ctx.db.insert("files", {
-      projectId: args.projectId,
-      name: args.name,
-      type: "folder",
-      parentId: args.parentId,
-      updatedAt: now,
-    });
-
-    await ctx.db.patch("projects", args.projectId, {
-      updatedAt: now,
-    });
+    await requireProject(ctx, args.projectId);
+    return insertEntry(ctx, { ...args, type: "folder" });
   },
 });
+
+export async function renameEntry(ctx: MutationCtx, file: Doc<"files">, name: string) {
+  await checkLocation(ctx, { ...file, name }, file._id);
+  const updatedAt = Date.now();
+  await ctx.db.patch("files", file._id, { name, updatedAt });
+  await ctx.db.patch("projects", file.projectId, { updatedAt });
+  return file._id;
+}
 
 export const renameFile = mutation({
-  args: {
-    id: v.id("files"),
-    newName: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const file = await ctx.db.get("files", args.id);
-
-    if (!file) throw new Error("File not found");
-
-    const project = await ctx.db.get("projects", file.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    // Check if a file with the new name already exists in the same parent folder
-    const siblings = await ctx.db
-      .query("files")
-      .withIndex("by_project_parent", (q) =>
-        q
-          .eq("projectId", file.projectId)
-          .eq("parentId", file.parentId)
-      )
-      .collect();
-
-    const existing = siblings.find(
-      (sibling) =>
-        sibling.name === args.newName &&
-        sibling.type === file.type &&
-        sibling._id !== args.id
-    );
-
-    if (existing) {
-      throw new Error(
-        `A ${file.type} with this name already exists in this location`
-      );
-    }
-
-    const now = Date.now();
-
-    // Update the file's name
-    await ctx.db.patch("files", args.id, {
-      name: args.newName,
-      updatedAt: now,
-    });
-
-    await ctx.db.patch("projects", file.projectId, {
-      updatedAt: now,
-    });
-  }
+  args: { ...idArgs, newName: v.string() },
+  handler: async (ctx, { id, newName }) => renameEntry(ctx, await requireFile(ctx, id), newName),
 });
+
+export async function trashEntry(ctx: MutationCtx, file: Doc<"files">) {
+  const deletedAt = Date.now();
+  // Only active descendants join this batch. Earlier deletions remain independently restorable.
+  const pending = [file];
+  for (const entry of pending) {
+    if (entry.type === "folder") {
+      pending.push(...await activeChildren(ctx, file.projectId, entry._id));
+    }
+    await ctx.db.patch("files", entry._id, { deletedAt, trashRootId: file._id });
+  }
+  await ctx.db.patch("projects", file.projectId, { updatedAt: deletedAt });
+  return file._id;
+}
 
 export const deleteFile = mutation({
-  args: {
-    id: v.id("files"),
-  },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const file = await ctx.db.get("files", args.id);
-
-    if (!file) throw new Error("File not found");
-
-    const project = await ctx.db.get("projects", file.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
-
-    // Recursively delete file/folder and all descendants
-    const deleteRecursive = async (fileId: Id<"files">) => {
-      const item = await ctx.db.get("files", fileId);
-
-      if (!item) {
-        return;
-      }
-
-      // If it's a folder, delete all children first
-       if (item.type === "folder") {
-         const children = await ctx.db
-          .query("files")
-          .withIndex("by_project_parent", (q) =>
-            q
-              .eq("projectId", item.projectId)
-              .eq("parentId", fileId)
-          )
-          .collect();
-
-          for (const child of children) {
-            await deleteRecursive(child._id);
-          }
-       }
-
-       // Delete storage file if it exists
-       if (item.storageId) {
-        await ctx.storage.delete(item.storageId);
-      }
-
-      // Delete the file/folder itself
-      await ctx.db.delete("files", fileId);
-    };
-
-    await deleteRecursive(args.id);
-
-    await ctx.db.patch("projects", file.projectId, {
-      updatedAt: Date.now(),
-    });
-  }
+  args: idArgs,
+  handler: async (ctx, { id }) => trashEntry(ctx, await requireFile(ctx, id)),
 });
 
-export const updateFile = mutation({
-  args: {
-    id: v.id("files"),
-    content: v.string(),
+export const getTrash = query({
+  args: projectArgs,
+  handler: async (ctx, { projectId }) => {
+    if (!await findProject(ctx, projectId)) return [];
+    const files = await ctx.db.query("files")
+      .withIndex("by_project_trash", (q) => q.eq("projectId", projectId).gt("trashRootId", undefined))
+      .filter((q) => q.eq(q.field("_id"), q.field("trashRootId")))
+      .collect();
+    return files.sort((a, b) => b.deletedAt! - a.deletedAt!);
   },
-  handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
+});
 
-    const file = await ctx.db.get("files", args.id);
-
-    if (!file) throw new Error("File not found");
-
-    const project = await ctx.db.get("projects", file.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
+export const restore = mutation({
+  args: idArgs,
+  handler: async (ctx, { id }) => {
+    const root = await ctx.db.get("files", id);
+    if (root?.trashRootId !== id) throw new Error("File not found in trash");
+    await requireProject(ctx, root.projectId);
+    await checkLocation(ctx, root);
+    const batch = await ctx.db.query("files")
+      .withIndex("by_project_trash", (q) => q.eq("projectId", root.projectId).eq("trashRootId", id))
+      .collect();
+    for (const entry of batch) {
+      await ctx.db.patch("files", entry._id, { deletedAt: undefined, trashRootId: undefined });
     }
+    await ctx.db.patch("projects", root.projectId, { updatedAt: Date.now() });
+  },
+});
 
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
+const historyLimit = 10;
 
-    const now = Date.now();
+export async function saveContent(
+  ctx: MutationCtx, file: Doc<"files">, content: string, expectedRevision: number, authorId: string,
+) {
+  if (file.type !== "file" || file.storageId) throw new Error("Only text files can be edited");
+  const revision = file.revision ?? 0;
+  if (expectedRevision !== revision) {
+    throw new ConvexError("The file changed since you opened it. Review the latest version before saving.");
+  }
+  if (file.content === content) return revision;
 
-    await ctx.db.patch("files", args.id, {
-      content: args.content,
-      updatedAt: now,
-    });
+  await ctx.db.insert("fileRevisions", {
+    fileId: file._id, revision, content: file.content ?? "", updatedAt: file.updatedAt, authorId: file.authorId,
+  });
+  if (revision >= historyLimit) {
+    const oldest = await ctx.db.query("fileRevisions")
+      .withIndex("by_file_revision", (q) => q.eq("fileId", file._id).eq("revision", revision - historyLimit))
+      .unique();
+    if (oldest) await ctx.db.delete("fileRevisions", oldest._id);
+  }
+  const updatedAt = Date.now();
+  await ctx.db.patch("files", file._id, { content, updatedAt, revision: revision + 1, authorId });
+  await ctx.db.patch("projects", file.projectId, { updatedAt });
+  return revision + 1;
+}
 
-    await ctx.db.patch("projects", file.projectId, {
-      updatedAt: now,
-    });
+export const updateFile = mutation({
+  args: { ...idArgs, content: v.string(), expectedRevision: v.number() },
+  handler: async (ctx, { id, content, expectedRevision }) => {
+    const file = await requireFile(ctx, id);
+    return saveContent(ctx, file, content, expectedRevision, (await verifyAuth(ctx)).subject);
+  },
+});
+
+export const history = query({
+  args: idArgs,
+  handler: async (ctx, { id }) => {
+    if (!await visibleFile(ctx, id)) return [];
+    return ctx.db.query("fileRevisions")
+      .withIndex("by_file_revision", (q) => q.eq("fileId", id))
+      .order("desc")
+      .take(historyLimit);
+  },
+});
+
+export const restoreRevision = mutation({
+  args: { ...idArgs, revisionId: v.id("fileRevisions"), expectedRevision: v.number() },
+  handler: async (ctx, { id, revisionId, expectedRevision }) => {
+    const file = await requireFile(ctx, id);
+    const version = await ctx.db.get("fileRevisions", revisionId);
+    if (version?.fileId !== id) throw new Error("Revision not found");
+    return saveContent(ctx, file, version.content, expectedRevision, (await verifyAuth(ctx)).subject);
   },
 });

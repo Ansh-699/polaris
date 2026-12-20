@@ -10,10 +10,12 @@
 
 import type * as auth from "../auth.js";
 import type * as conversations from "../conversations.js";
+import type * as exchange from "../exchange.js";
 import type * as files from "../files.js";
 import type * as projects from "../projects.js";
 import type * as reactStarter from "../reactStarter.js";
 import type * as system from "../system.js";
+import type * as templates from "../templates.js";
 
 import type {
   ApiFromModules,
@@ -24,10 +26,12 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   conversations: typeof conversations;
+  exchange: typeof exchange;
   files: typeof files;
   projects: typeof projects;
   reactStarter: typeof reactStarter;
   system: typeof system;
+  templates: typeof templates;
 }>;
 
 /**
