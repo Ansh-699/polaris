@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorView, keymap } from "@codemirror/view";
 import { Transaction } from "@codemirror/state";
-import { indentWithTab } from "@codemirror/commands";
+import { indentWithTab, redo, undo } from "@codemirror/commands";
+import { gotoLine, openSearchPanel } from "@codemirror/search";
+import { nextDiagnostic, openLintPanel } from "@codemirror/lint";
+import { foldAll, unfoldAll } from "@codemirror/language";
+import type { EditorCommand } from "./palette";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import { useAuth } from "@clerk/nextjs";
 import { useMutation } from "convex/react";
@@ -120,6 +124,27 @@ export function CodeEditor({ file, target, onJump }: {
     });
     return () => cancelAnimationFrame(frame);
   }, [target, onJump, userId]);
+
+  useEffect(() => {
+    function execute(event: Event) {
+      const { projectId, command } = (event as CustomEvent<{ projectId: string; command: EditorCommand }>).detail;
+      const view = viewRef.current;
+      if (!view || file.projectId !== projectId) return;
+      event.preventDefault();
+      if (command === "Editor settings") return setSettingsOpen(true);
+      if (command === "Save file") return void draft.current?.flush();
+      if (command === "Download file") return download();
+      const run = {
+        "Go to line": gotoLine, "Find in file": openSearchPanel,
+        "Next problem": nextDiagnostic, "Open problems": openLintPanel,
+        "Undo": undo, "Redo": redo, "Fold all": foldAll, "Unfold all": unfoldAll,
+      }[command];
+      view.focus();
+      if (!run(view)) toast.info("Nothing to do for this file.");
+    }
+    window.addEventListener("polaris:editor", execute);
+    return () => window.removeEventListener("polaris:editor", execute);
+  });
 
   function configure(next: Preferences) {
     setPrefs(next);

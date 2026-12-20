@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Allotment, type AllotmentHandle } from "allotment";
 import { useAuth } from "@clerk/nextjs";
-import { CodeXml, Columns2, Monitor, PanelLeft } from "lucide-react";
+import { CodeXml, Columns2, Monitor, PanelLeft, Maximize, Minimize } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Palette } from "@/features/editor/components/palette";
 import { EditorView } from "@/features/editor/components/editor-view";
 import { useEditorStore } from "@/features/editor/store/use-editor-store";
 
@@ -50,6 +51,8 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const [layout, setLayout] = useState(readLayout);
   const [compact, setCompact] = useState<boolean>();
   const [drawer, setDrawer] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const toggleFocus = () => setFocused(value => !value);
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -75,8 +78,8 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
   }, [drawer, projectId]);
 
   const mode = compact ? "mobile" : "desktop";
-  const view = layout[mode];
-  const showFiles = !compact && layout.files;
+  const view = focused ? "Code" : layout[mode];
+  const showFiles = !focused && !compact && layout.files;
 
   // Allotment caches the last full-width pane when switching between single views.
   useLayoutEffect(() => {
@@ -88,17 +91,19 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
   }, [view, layout.sizes, compact]);
 
   function select(name: string) {
+    setFocused(false);
     setLayout((layout) => ({ ...layout, [mode]: name }));
   }
 
   function toggleFiles() {
+    setFocused(false);
     if (compact) {
       select("Code");
       setDrawer((open) => !open);
     } else {
       setLayout((layout) => ({
         ...layout,
-        files: view === "Preview" || !layout.files,
+        files: focused || view === "Preview" || !layout.files,
         desktop: view === "Preview" ? "Split" : view,
       }));
     }
@@ -107,7 +112,9 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.shiftKey || event.isComposing) return;
-      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (focused && event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
+        setFocused(false);
+      } else if (event.altKey && !event.ctrlKey && !event.metaKey) {
         const target = views.find(({ key }) => event.code === `Digit${key}`);
         if (!target || (compact && target.name === "Split")) return;
         setDrawer(false);
@@ -146,7 +153,7 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
     <div ref={workspace} className="h-full min-w-0 bg-background [--focus-border:var(--primary)]">
       {compact !== undefined && (
         <Tabs value={view} onValueChange={select} className="h-full gap-0">
-          <div className="flex h-11 shrink-0 items-center gap-2 border-b bg-sidebar px-1">
+          <div className="flex h-11 shrink-0 items-center gap-1 border-b bg-sidebar px-1 sm:gap-2">
             {compact ? (
               <Sheet open={drawer} onOpenChange={setDrawer}>
                 <SheetTrigger asChild>{filesButton}</SheetTrigger>
@@ -164,14 +171,21 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
                   value={name}
                   title={`${name} (Alt+${key})`}
                   aria-keyshortcuts={`Alt+${key}`}
-                  className="px-2.5 text-xs dark:data-[state=active]:bg-primary/10 dark:data-[state=active]:text-primary"
+                  className="px-1.5 text-xs sm:px-2.5 dark:data-[state=active]:bg-primary/10 dark:data-[state=active]:text-primary"
                 >
-                  <Icon className="size-3.5" />{name}
+                  <Icon className="hidden size-3.5 min-[400px]:block" />{name}
                 </TabsTrigger>
               )))}
             </TabsList>
             <div className="ml-auto flex h-full min-w-0 items-center gap-1">
               <Presence projectId={projectId} />
+              <Palette projectId={projectId} compact={compact} focused={focused}
+                toggleFiles={toggleFiles} toggleFocus={toggleFocus} select={select} />
+              <Button size="icon-sm" variant="ghost" className={focused ? "text-primary" : "hidden sm:inline-flex"}
+                aria-pressed={focused} title={focused ? "Exit focus mode (Esc)" : "Enter focus mode"}
+                aria-label={focused ? "Exit focus mode" : "Enter focus mode"} onClick={toggleFocus}>
+                {focused ? <Minimize /> : <Maximize />}
+              </Button>
               {userId && project?.ownerId === userId && has?.({ plan: "pro" }) && <ExportPopover projectId={projectId} />}
             </div>
           </div>
@@ -185,7 +199,7 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
                       {!compact && <div inert={!showFiles} className="h-full"><FileExplorer projectId={projectId} /></div>}
                     </Allotment.Pane>
                     <Allotment.Pane minSize={compact ? 0 : 300}>
-                      <EditorView projectId={projectId} />
+                      <EditorView projectId={projectId} focused={focused} />
                     </Allotment.Pane>
                   </Allotment>
                 </div>
