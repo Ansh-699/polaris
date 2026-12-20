@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "build:play": "esbuild src/features/playground/runtime.ts --bundle --minify --outfile=public/play-runtime.js",
+    "predev": "npm run build:play",
+    "prebuild": "npm run build:play",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
