@@ -133,6 +133,12 @@ node scripts/check-play.mjs
 
 Stop the development server before building. Both `npm run dev` and `npm run build` bundle the playground runtime automatically. To test the playground alone, run `npm run build:play` followed by `node scripts/check-play.mjs`.
 
+### Browser checks
+
+After building, run `npm start -- -p 3410` in one terminal and `node scripts/check-browser.cjs` in another. These checks use Chrome. Set `CHROME_BIN` to select another Chromium executable.
+
+To include signed-in flows on localhost, use a **development Clerk instance** and run `BROWSER_AUTH=1 node --env-file=.env.local scripts/check-browser.cjs`. The script creates temporary test accounts and removes them afterward. GitHub Actions runs only the guest checks.
+
 ## Deployment
 
 Vercel hosts the Next.js app. [Deploy Convex separately](docs/README.md#deployment) and preserve the [cross-origin headers](next.config.ts) for WebContainers. Review the [WebContainer terms](https://webcontainers.io/enterprise) before commercial use.
