@@ -1,130 +1,139 @@
 "use client";
 
 import { useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { Allotment } from "allotment";
 import {
-  Loader2Icon,
-  TerminalSquareIcon,
-  AlertTriangleIcon,
-  RefreshCwIcon,
+  AlertTriangle, Check, ExternalLink, List, Loader2, RefreshCw, SquareTerminal,
 } from "lucide-react";
 
 import { useWebContainer } from "@/features/preview/hooks/use-webcontainer";
+import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
 import { PreviewTerminal } from "@/features/preview/components/preview-terminal";
-
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { useProject } from "../hooks/use-projects";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
-import { Id } from "../../../../convex/_generated/dataModel";
+const steps = [
+  { id: "booting", label: "Start workspace" },
+  { id: "installing", label: "Install dependencies" },
+  { id: "starting", label: "Launch server" },
+];
 
 export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const project = useProject(projectId);
+  const { userId } = useAuth();
+  const owner = !!userId && userId === project?.ownerId;
   const [showTerminal, setShowTerminal] = useState(true);
-
-  const {
-    status, previewUrl, error, restart, terminalOutput
-  } = useWebContainer({
+  const [tab, setTab] = useState("logs");
+  const [shellStarted, setShellStarted] = useState(false);
+  const [device, setDevice] = useState("Responsive");
+  const { status, previewUrl, error, restart, terminalOutput, container } = useWebContainer({
     projectId,
-    enabled: true,
+    enabled: !!project && project.importStatus !== "importing",
     settings: project?.settings,
   });
 
-  const isLoading = status === "booting" || status === "installing";
+  const step = steps.findIndex(item => item.id === status);
+  const pending = !project || project.importStatus === "importing";
+  const label = pending ? "Loading files…" : step >= 0 ? steps[step].label : error ? "Preview stopped" : "Preview";
 
   return (
-    <div className="h-full flex flex-col bg-background">
-      <div className="h-8.75 flex items-center border-b bg-sidebar shrink-0">
+    <div className="flex h-full flex-col bg-background">
+      <div className="flex h-9 shrink-0 items-center border-b bg-sidebar text-muted-foreground">
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-full rounded-none"
-          disabled={isLoading}
+          disabled={pending || status === "booting"}
           onClick={restart}
-          title="Restart container"
+          title="Restart workspace"
+          aria-label="Restart workspace"
         >
-          <RefreshCwIcon className="size-3" />
+          <RefreshCw className="size-3.5" />
         </Button>
-
-        <div className="flex-1 h-full flex items-center px-3 bg-background border-x text-xs text-muted-foreground truncate font-mono">
-          {isLoading && (
-            <div className="flex items-center gap-1.5">
-              <Loader2Icon className="size-3 animate-spin" />
-              {status === "booting" ? "Starting..." : "Installing..."}
-            </div>
-          )}
-          {previewUrl && <span className="truncate">{previewUrl}</span>}
-          {!isLoading && !previewUrl && !error && <span>Ready to preview</span>}
+        <div className="flex h-full min-w-0 flex-1 items-center gap-2 border-x bg-background px-2 text-xs">
+          {previewUrl ? (
+            <a href={previewUrl} target="_blank" rel="noreferrer" title={previewUrl}
+              className="flex min-w-0 items-center gap-2 font-mono hover:text-primary">
+              <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" />
+              <span className="truncate">{new URL(previewUrl).host}</span>
+              <ExternalLink className="size-3 shrink-0" />
+            </a>
+          ) : <span role="status" className="truncate">{label}</span>}
         </div>
-
+        <DevicePicker value={device} onChange={setDevice} />
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-full rounded-none"
           title="Toggle terminal"
-          onClick={() => setShowTerminal((value) => !value)}
+          aria-label="Toggle terminal"
+          aria-expanded={showTerminal}
+          className="aria-expanded:text-primary"
+          onClick={() => setShowTerminal(value => !value)}
         >
-          <TerminalSquareIcon className="size-3" />
+          <SquareTerminal />
         </Button>
-        <PreviewSettingsPopover
-          projectId={projectId}
-          initialValues={project?.settings}
-          onSave={restart}
-        />
+        {owner && <PreviewSettingsPopover projectId={projectId} initialValues={project?.settings} onSave={restart} />}
       </div>
 
-      <div className="flex-1 min-h-0">
-        <Allotment vertical>
-          <Allotment.Pane>
-            {status === "idle" && (
+      <div className="min-h-0 flex-1">
+        <Allotment vertical defaultSizes={[74, 26]}>
+          <Allotment.Pane minSize={80}>
+            {status === "idle" && !pending && (
               <p className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
                 Add a root package.json with a dev script or set custom commands in Preview settings.
               </p>
             )}
-
             {error && (
-              <div className="size-full flex items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
-                  <AlertTriangleIcon className="size-6" />
-                  <p className="text-sm font-medium">{error}</p>
-                  <Button size="sm" variant="outline" onClick={restart}>
-                    <RefreshCwIcon className="size-4" />
-                    Restart
-                  </Button>
-                </div>
+              <div className="flex size-full flex-col items-center justify-center gap-3 overflow-auto p-4 text-center">
+                <AlertTriangle className="size-5 shrink-0 text-amber-400" />
+                <p role="alert" className="max-w-md text-sm break-words text-muted-foreground">{error}</p>
+                <Button size="sm" variant="outline" onClick={restart}><RefreshCw />Restart</Button>
               </div>
             )}
-
-            {isLoading && !error && (
-              <div className="size-full flex items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
-                  <Loader2Icon className="size-6 animate-spin" />
-                  <p className="text-sm font-medium">Installing...</p>
-                </div>
+            {step >= 0 && (
+              <div className="grid size-full place-items-center overflow-auto">
+                <ol aria-label="Preview startup" className="space-y-3 p-4 text-sm">
+                  {steps.map(({ id, label }, index) => (
+                    <li key={id} aria-current={index === step ? "step" : undefined}
+                      className="flex items-center gap-3 text-muted-foreground aria-[current=step]:text-primary">
+                      {index < step ? <Check className="size-4" /> : index === step
+                        ? <Loader2 className="size-4 motion-safe:animate-spin" />
+                        : <span className="mx-1 size-2 rounded-full bg-border" />}
+                      {label}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
-
-            {previewUrl && (
-              <iframe
-                src={previewUrl}
-                className="size-full border-0"
-                title="Preview"
-              />
-            )}
+            {previewUrl && <PreviewFrame url={previewUrl} device={device} />}
           </Allotment.Pane>
 
-          {showTerminal && (
-            <Allotment.Pane minSize={100} maxSize={500} preferredSize={200}>
-              <div className="h-full flex flex-col bg-background border-t">
-                <div className="h-7 flex items-center px-3 text-xs gap-1.5 text-muted-foreground border-b border-border/50 shrink-0">
-                  <TerminalSquareIcon className="size-3" />
-                  Terminal
-                </div>
+          <Allotment.Pane visible={showTerminal} minSize={120}>
+            <Tabs value={tab} onValueChange={value => {
+              setTab(value);
+              if (value === "shell") setShellStarted(true);
+            }} inert={!showTerminal} className="h-full gap-0 bg-sidebar">
+              <TabsList aria-label="Preview tools" className="h-9 w-full shrink-0 justify-start rounded-none border-b bg-sidebar">
+                <TabsTrigger value="logs" className="flex-none text-xs"><List className="size-3.5" />Logs</TabsTrigger>
+                <TabsTrigger value="shell" className="flex-none text-xs"><SquareTerminal className="size-3.5" />Shell</TabsTrigger>
+              </TabsList>
+              <TabsContent value="logs" forceMount className="min-h-0 data-[state=inactive]:hidden">
                 <PreviewTerminal output={terminalOutput} />
-              </div>
-            </Allotment.Pane>
-          )}
+              </TabsContent>
+              <TabsContent value="shell" forceMount className="flex min-h-0 flex-col data-[state=inactive]:hidden">
+                {container && shellStarted ? (
+                  <>
+                    <p className="px-2 pt-1 text-xs text-muted-foreground">Shell changes last until restart.</p>
+                    <div className="min-h-0 flex-1"><PreviewTerminal shell={container} active={tab === "shell" && showTerminal} /></div>
+                  </>
+                ) : <p className="p-3 text-xs text-muted-foreground">{error || "Waiting for workspace…"}</p>}
+              </TabsContent>
+            </Tabs>
+          </Allotment.Pane>
         </Allotment>
       </div>
     </div>

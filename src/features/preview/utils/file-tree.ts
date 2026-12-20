@@ -1,73 +1,41 @@
-import { FileSystemTree } from "@webcontainer/api";
+import type { FileSystemTree } from "@webcontainer/api";
+import type { Doc } from "../../../../convex/_generated/dataModel";
 
-import { Doc, Id } from "../../../../convex/_generated/dataModel";
+// Apply the same exclusions on first mount and on every live edit.
+const excluded = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.git|\.ssh|\.aws|node_modules|.*\.(?:pem|key|p12|pfx)|__proto__|constructor|\.{1,2})$/i;
 
-type FileDoc = Doc<"files">;
-
-/**
- * Convert flat Convex files to nested FileSystemTree for WebContainer
- */
-export const buildFileTree = (files: FileDoc[]): FileSystemTree => {
-  const tree: FileSystemTree = {};
-  const filesMap = new Map(files.map((f) => [f._id, f]));
-
-  const getPath = (file: FileDoc): string[] => {
-    const parts: string[] = [file.name];
+export function previewFiles(files: Doc<"files">[]) {
+  const byId = new Map(files.map(file => [file._id, file]));
+  const paths = new Map<string, string | null>();
+  for (const file of files) {
+    if (file.storageId || (file.type === "file" && file.content === undefined)) continue;
+    const parts = [file.name];
     let parentId = file.parentId;
-
-    while (parentId) {
-      const parent = filesMap.get(parentId);
-      if (!parent) break;
+    while (parentId && parts.length <= files.length) {
+      const parent = byId.get(parentId);
+      if (parent?.type !== "folder") break;
       parts.unshift(parent.name);
       parentId = parent.parentId;
-    };
-
-    return parts;
-  };
-
-  for (const file of files) {
-    const pathParts = getPath(file);
-    let current = tree;
-
-    for (let i = 0; i < pathParts.length; i++) {
-      const part = pathParts[i];
-      const isLast = i === pathParts.length - 1;
-
-      if (isLast) {
-        if (file.type === "folder") {
-          current[part] ??= { directory: {} };
-        } else if (!file.storageId && file.content !== undefined) {
-          current[part] = { file: { contents: file.content } };
-        }
-      } else {
-        current[part] ??= { directory: {} };
-        const node = current[part];
-        if ("directory" in node) {
-          current = node.directory;
-        }
-      }
     }
+    if (parentId || parts.some(part => !part || /[\\/\0]/.test(part) || excluded.test(part))) continue;
+    paths.set(parts.join("/"), file.type === "folder" ? null : file.content!);
   }
+  return paths;
+}
 
+export function buildFileTree(paths: ReturnType<typeof previewFiles>) {
+  const tree: FileSystemTree = Object.create(null);
+  for (const [path, contents] of paths) {
+    const parts = path.split("/");
+    const name = parts.pop()!;
+    let current = tree;
+    for (const part of parts) {
+      const node = current[part] ??= { directory: Object.create(null) };
+      if (!("directory" in node)) throw new Error(`Conflicting file and folder: ${part}`);
+      current = node.directory;
+    }
+    if (contents === null) current[name] ??= { directory: Object.create(null) };
+    else current[name] = { file: { contents } };
+  }
   return tree;
-};
-
-/**
- * Get full path for a file by traversing parent chain
- */
-export const getFilePath = (
-  file: FileDoc,
-  filesMap: Map<Id<"files">, FileDoc>
-): string => {
-  const parts: string[] = [file.name];
-  let parentId = file.parentId;
-
-  while (parentId) {
-    const parent = filesMap.get(parentId);
-    if (!parent) break;
-    parts.unshift(parent.name);
-    parentId = parent.parentId;
-  }
-
-  return parts.join("/");
-};
+}

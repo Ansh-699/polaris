@@ -72,15 +72,15 @@ export const PreviewSettingsPopover = ({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-full rounded-none"
+          aria-label="Preview settings"
           title="Preview settings"
         >
-          <SettingsIcon className="size-3" />
+          <SettingsIcon />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80" align="end">
+      <PopoverContent className="max-h-[85dvh] w-80 max-w-[95vw] overflow-auto" align="end">
         <form
           onSubmit={(e) => {
             e.preventDefault();

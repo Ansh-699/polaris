@@ -1,81 +1,110 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import type { WebContainer, WebContainerProcess } from "@webcontainer/api";
 
+import { Button } from "@/components/ui/button";
 import "@xterm/xterm/css/xterm.css";
 
 interface PreviewTerminalProps {
-  output: string;
+  output?: string;
+  shell?: WebContainer;
+  active?: boolean;
 }
 
-export const PreviewTerminal = ({ output }: PreviewTerminalProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const terminalRef = useRef<Terminal | null>(null);
-  const fitAddonRef = useRef<FitAddon | null>(null);
-  const lastLengthRef = useRef(0);
+export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalProps) => {
+  const host = useRef<HTMLDivElement>(null);
+  const terminal = useRef<Terminal | null>(null);
+  const lastOutput = useRef("");
+  const [exited, setExited] = useState(false);
+  const [session, setSession] = useState(0);
 
-  // Initialize terminal
   useEffect(() => {
-    if (!containerRef.current || terminalRef.current) return;
-
-    const terminal = new Terminal({
+    const element = host.current!;
+    const term = new Terminal({
       convertEol: true,
-      disableStdin: true,
+      disableStdin: !shell,
+      cursorBlink: !!shell,
       fontSize: 12,
-      fontFamily: "monospace",
-      theme: { background: "#1f2228" },
+      fontFamily: getComputedStyle(element).fontFamily,
+      allowTransparency: true,
+      theme: { background: "#00000000", foreground: "#d5e0ed", cursor: "#a9d9ff" },
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(element);
+    terminal.current = term;
+    lastOutput.current = "";
+    const resize = () => {
+      if (element.clientWidth && element.clientHeight) fit.fit();
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+
+    let process: WebContainerProcess | undefined;
+    let disposed = false;
+    async function connect(container: WebContainer) {
+      process = await container.spawn("jsh", { terminal: { cols: term.cols, rows: term.rows } });
+      if (disposed) return process.kill();
+
+      const writer = process.input.getWriter();
+      const input = term.onData(data => { writer.write(data).catch(() => setExited(true)); });
+      const size = term.onResize(dimensions => process?.resize(dimensions));
+      try {
+        await process.output.pipeTo(new WritableStream({
+          write: chunk => { if (!disposed) term.write(chunk); },
+        }));
+        if (!disposed) setExited(true);
+      } finally {
+        size.dispose();
+        input.dispose();
+        writer.releaseLock();
+      }
+    }
+    if (shell) connect(shell).catch(() => {
+      if (disposed) return;
+      term.writeln("Shell disconnected.");
+      setExited(true);
     });
 
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    terminal.open(containerRef.current);
-
-    terminalRef.current = terminal;
-    fitAddonRef.current = fitAddon;
-
-    // Write existing output on mount
-    if (output) {
-      terminal.write(output);
-      lastLengthRef.current = output.length;
-    }
-
-    requestAnimationFrame(() => fitAddon.fit());
-
-    const resizeObserver = new ResizeObserver(() => fitAddon.fit());
-    resizeObserver.observe(containerRef.current);
-
     return () => {
-      resizeObserver.disconnect();
-      terminal.dispose();
-      terminalRef.current = null;
-      fitAddonRef.current = null;
+      disposed = true;
+      observer.disconnect();
+      process?.kill();
+      term.dispose();
+      terminal.current = null;
     };
-    // "output" does not need to be a dependency since it is not intended
-    // to update anything, just used on mount
-  }, []);
+  }, [shell, session]);
 
-  // Write output
   useEffect(() => {
-    if (!terminalRef.current) return;
+    if (shell && active) terminal.current?.focus();
+  }, [shell, active, session]);
 
-    if (output.length < lastLengthRef.current) {
-      terminalRef.current.clear();
-      lastLengthRef.current = 0;
+  useEffect(() => {
+    if (shell || !terminal.current) return;
+    if (!output.startsWith(lastOutput.current)) {
+      terminal.current.reset();
+      lastOutput.current = "";
     }
-
-    const newData = output.slice(lastLengthRef.current);
-    if (newData) {
-      terminalRef.current.write(newData);
-      lastLengthRef.current = output.length;
-    }
-  }, [output]);
+    terminal.current.write(output.slice(lastOutput.current.length));
+    lastOutput.current = output;
+  }, [output, shell]);
 
   return (
-    <div
-      ref={containerRef}
-      className="flex-1 min-h-0 p-3 [&_.xterm]:h-full! [&_.xterm-viewport]:h-full! [&_.xterm-screen]:h-full! bg-sidebar"
-    />
+    <div className="relative h-full bg-sidebar">
+      <div ref={host} className="h-full p-2 font-mono [&_.xterm]:h-full!" />
+      {exited && (
+        <Button
+          size="sm"
+          className="absolute right-3 bottom-3"
+          onClick={() => { setExited(false); setSession(session + 1); }}
+        >
+          New shell
+        </Button>
+      )}
+    </div>
   );
 };
