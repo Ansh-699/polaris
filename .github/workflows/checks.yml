@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Public, non-routable build fixtures. No project credentials are needed for checks.
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
+      # The publishable fixture encodes clerk.example.invalid so guest tests never start a development handshake.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZXhhbXBsZS5pbnZhbGlkJA
       NEXT_PUBLIC_CONVEX_URL: https://example-123.convex.cloud
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
