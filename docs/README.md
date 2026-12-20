@@ -4,16 +4,25 @@
 
 ## Guest playground
 
-At [`/play`](https://polaris.ansht.in/play), edit `App.jsx` and `styles.css` without an account. **Check code** tests a separate copy of the app. It checks the heading, clicks the counter twice to verify it goes from 0 to 2 to 4, then tries the Reset button. Your visible counter stays where you left it.
+At [`/play`](https://polaris.ansht.in/play), use **Learning path** beside **Live preview** to switch lessons. Each path has its own files, three challenges and a hint for each step. **Check code** tests a separate copy, so the visible counter stays where you left it.
 
-The sandbox supports imports from `react` and `./styles.css`. It uses bundled React and Sucrase, with network access restricted by a content security policy. **Reset** restores both files. Refreshing clears the session. To keep your edits, open **Sign in** in a second tab and copy the files into a saved project.
+| Path | Exercise |
+| --- | --- |
+| React | Rename the heading, count from 0 to 2 to 4 and add a Reset button. |
+| JavaScript | Filter a list of star names, convert them to uppercase and sort them. |
+| TypeScript | Add a return type and calculate travel time with a delay in `App.tsx`. Sucrase strips types for preview. The checks inspect syntax and output without running a full type checker. |
+| Tailwind | Style a star chart with the six utility classes bundled in `styles.css`. For a full Tailwind setup, create a Tailwind CSS project. |
+
+The sandbox accepts imports from `react` and `./styles.css`. A content security policy restricts network access. Each guest or signed-in account gets a separate draft per path in this tab’s session storage. Refreshing restores edits. **Reset** restores the current lesson’s two files.
+
+**Before closing the tab**, choose **Sign in to save**, finish signing in on this tab and review both files. Choose **Save as project** to create a private project. If you’re already signed in, choose **Save as project** directly. If the browser blocks storage, copy your edits before navigating away.
 
 ## First preview
 
-1. Open [Polaris](https://polaris.ansht.in) in its own tab in desktop Chrome or Edge. Sign in and open **React starter**. Each account gets one editable copy.
+1. Open [Polaris](https://polaris.ansht.in) in its own tab in desktop Chrome or Edge. Sign in and open **React starter**. Each account gets one editable copy. The workspace includes a skippable tour and a choice of list or thumbnail grid.
 2. Choose **Split** to see `App.jsx` beside the preview. On narrow screens, switch between **Code** and **Preview** and open the file drawer with `Ctrl+B` or `⌘B`.
 3. Follow `npm install` and `npm run dev` in **Logs**. Click **Collect a star**. Edit the heading and wait for **Saved** to see Vite update the preview.
-4. Try the **Mobile**, **Tablet** and **Desktop** viewports. **Responsive** fills the pane. The browser remembers your layout and split sizes.
+4. Try the **Mobile**, **Tablet** and **Desktop** viewports. **Responsive** fills the pane. The browser remembers your layout and split sizes. Open tabs and cursor positions return for the same account and project.
 
 **New project** offers React + Vite, React + TS, Tailwind CSS, HTML + JS, Node.js and Blank. The [Node.js starter](../convex/templates.ts) returns JSON from `server.js`. For a one-file version, choose **Blank**, select **New file** in the explorer and save the following as `package.json` at the project root.
 
@@ -31,18 +40,31 @@ The preview should display **Hello from Polaris**. Owners can change the install
 
 ### Shell and packages
 
-- **Shell** runs commands in the browser’s WebContainer. Files changed there disappear on restart. Use the editor for lasting changes.
+- In **Logs**, select a recognized file location to jump to the editor. If a startup step takes longer than 30 seconds, Polaris offers recovery actions.
+- In **Shell**, choose **Review changes** before restarting. Compare the shell and saved versions, check for sensitive data, tick the files to keep and choose **Save selected**. Shell changes left unselected disappear on restart.
+- Each shell save accepts up to 100 new or modified text files and 750 KB combined. Deletions, hidden files, common build outputs and lockfiles stay out. Save local drafts first. If a shared revision changes, refresh the review and try again.
 - **Packages** lets owners search the public npm registry, install an exact version or remove a dependency. After npm succeeds, Polaris saves the root `package.json` only if its revision still matches. If that save fails, restart the workspace to reload the latest files before retrying.
 - **Restart workspace** reruns installation and startup. Use it after editing a server that lacks hot reload.
 
 ## Workspace tools
 
+Press `F1` or `Ctrl+Shift+P` (`⌘Shift+P` on Mac) to open **Commands**. Try **Go to line**, **Editor settings** or **Enter focus mode**. Press `Esc` to exit focus mode. Use breadcrumbs to navigate folders. Drag tabs to reorder them, or focus a tab and press `Alt+Left` or `Alt+Right`.
+
 | Tool | How it works |
 | --- | --- |
-| **Search** | Use `Ctrl+Shift+F` or `⌘Shift+F` for paths and file contents. Results include the active file’s local draft and show the first matching line per file. Use the arrow keys and Enter to open a result. |
+| **Search** | Use `Ctrl+Shift+F` or `⌘Shift+F` for paths and file contents. Matches include local drafts and are grouped by file. Select a match to jump to its location. Choose **Show more** for the next 100 matches per file. |
+| **Replace** | In Search, enter literal text, optionally enable **Match case**, then choose **Replace → Preview changes**. Deselect files you want to keep unchanged. Applying a replacement affects every match in each selected saved file. Files with unsaved drafts are excluded. |
 | **History** | Open a text file to compare up to ten earlier versions with the saved file. Resolve any draft first. **Restore version** saves another revision and keeps the version it replaced in history. |
+| **Project checkpoints** | In **History**, owners can name and save up to ten checkpoints. Each captures the saved file tree and preview settings, up to 500 entries and 750 KB. **Restore as copy** creates a private project and leaves the original intact. |
 | **Trash** | Restore deleted files and folders. Restore missing parents first and rename any conflicting entry. The workspace page has a separate **Trash** tab for entire projects. |
-| **Access** | Use **Copy ID** to give a project owner your Clerk ID. The owner can paste it into **Invite** or choose **Revoke** to end access. |
+| **Access** | Invite an editor by link or Clerk ID. See [Edit together](#edit-together). |
+| **Storage** | Inspect local usage, open a draft, discard an inactive draft, clear remembered tabs and positions or reset editor settings. Changes here leave saved files intact. |
+
+## Edit together
+
+1. As the owner, open **Tools → Access → Create invitation**. Use **Copy invitation** and send it privately. The link expires after 24 hours or when the first new editor joins. **Revoke invitation** cancels an unused link.
+2. The recipient signs in and chooses **Accept invitation**. Alternatively, an editor can use **Copy ID** in another project and send you their Clerk ID. Paste the ID into **Access** and choose **Invite**.
+3. When you work together, the toolbar shows how many other editors are online. Their cursors appear in the file you’re editing. To remove an editor, choose **Revoke** beside their ID.
 
 Invited editors see **Shared with you** immediately. They can read, edit, delete and restore files, including `package.json`. Invite only people you trust to change scripts. Owners control project settings, collaborator access and sharing. **Duplicate** copies active files and settings into a separate project without collaborators or history.
 
@@ -53,6 +75,7 @@ Invited editors see **Shared with you** immediately. They can read, edit, delete
 1. Wait for **Saved**. As the owner, open **Share → Link** and select the files to publish. Review the project name and each file for secrets. Include a root `package.json` with a `dev` script and the source files it needs for a runnable preview.
 2. Choose **Publish link**, then **Copy link**. Anyone with the `/share/[id]` URL can read the project name and selected files without signing in. Later changes stay out of this snapshot.
 3. Visitors can browse the code before selecting **Run**. This starts `npm install` and `npm run dev` in their browser. Only run code you trust. **Stop** closes the preview.
+4. To edit a copy, choose **Sign in to remix** if prompted, then **Remix privately**. This copies the published files into your own project. Check the scripts before choosing **Run preview**.
 
 Each project has one public link at a time. **Revoke link** ends future access and lets you publish a new snapshot. Moving the project to trash also revokes the link. Restoring the project restores collaborator access, but the public link stays revoked. Recipients can keep copies they already saved.
 
@@ -78,18 +101,24 @@ flowchart TB
         runtime["WebContainer"]
         output["Terminal and preview pane"]
         ui -->|Mount project files| runtime
+        runtime -->|Review selected shell files| ui
+        output -->|Jump to source| ui
         runtime -->|Logs and server URL| output
     end
     ui -->|Sign in| clerk["Clerk"]
     clerk -->|JWT for Convex| ui
     ui -->|Authenticated queries and mutations| db["Convex"]
-    db -->|Project and file updates| ui
+    db -->|Files, checkpoints and collaborator cursors| ui
+    db -->|Published files| shared["Public snapshot"]
+    shared -->|Private remix after sign-in| db
 ```
 
 | Area | Start here |
 | --- | --- |
 | Clerk session and Convex client | [Providers](../src/components/providers.tsx) and [issuer configuration](../convex/auth.config.ts) |
 | Project ownership and file operations | [Projects](../convex/projects.ts), [files](../convex/files.ts) and [schema](../convex/schema.ts) |
+| Invitations and presence | [Team queries and mutations](../convex/team.ts) |
+| Shell file review | [Review panel](../src/features/preview/components/shell-changes.tsx) and [save transaction](../convex/shell.ts) |
 | Editor and tab state | [Editor view](../src/features/editor/components/editor-view.tsx) and [Zustand store](../src/features/editor/store/use-editor-store.ts) |
 | Preview runtime and file mounting | [WebContainer hook](../src/features/preview/hooks/use-webcontainer.ts) and [file tree](../src/features/preview/utils/file-tree.ts) |
 
@@ -106,6 +135,7 @@ sequenceDiagram
     participant Preview as WebContainer
     User->>Editor: Edit a text file
     Editor->>Client: Report updated contents
+    Client->>Client: Keep a local draft for this account and file
     Note over Client: Save after 1.5 seconds of inactivity or on editor exit
     Client->>DB: updateFile with file ID, text and expected revision
     DB->>DB: Check project access and file revision
@@ -117,7 +147,7 @@ sequenceDiagram
         end
     else Access denied or revision changed
         DB-->>Client: Reject the change
-        Client-->>User: Offer to copy unsaved text
+        Client-->>User: Keep the draft for review or download
     end
 ```
 
@@ -125,7 +155,7 @@ A development server with hot reload can pick up changes to mounted files. Resta
 
 ## Privacy
 
-Polaris stores interrupted edits per account and file in browser storage. On a shared computer, clear site data after saving your work. Publishing a snapshot makes its selected source accessible to anyone with the link. Removing the link prevents future reads, though downloaded copies remain with their recipients.
+Polaris keeps playground drafts in tab storage and saves editor preferences, tabs, cursor positions and interrupted edits in local browser storage. On a shared computer, save your work and clear site data before leaving. In shared projects, Convex records your latest cursor location and activity time. Other editors see your first name or an editor label and your cursor location. Publishing a snapshot makes its selected source accessible to anyone with the link. Removing the link prevents future reads, though downloaded copies remain with their recipients.
 
 The app counts selected features once per page load in Vercel runtime logs. It sends a fixed name such as `shell` or `packages` without cookies, referrers, source code or project identifiers. Do Not Track and Global Privacy Control disable these counts.
 
@@ -157,6 +187,8 @@ Starter projects include React, TypeScript, Tailwind, HTML and Node.js. GitHub d
 | Symptom | Check |
 | --- | --- |
 | Sign-in succeeds but the project list never loads | Check that the JWT template is named `convex`, its `aud` claim is `convex`, and the issuer matches the selected Convex deployment. |
+| Playground draft is missing | Return to the original tab, account and learning path. A closed tab or blocked storage can prevent recovery. |
+| An invitation has expired | Ask the owner to revoke the old invitation in **Access** and create a new one. |
 | Preview asks for a package.json | Add a file. For the default commands, the project needs a root `package.json` with a `dev` script that starts an HTTP server. |
 | WebContainer fails to boot | Use HTTPS or localhost. Check for `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` on the page response. |
 | The server starts but edits do not appear | Check the terminal output. If the server does not watch files, select **Restart workspace**. |
