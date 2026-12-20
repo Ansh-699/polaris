@@ -19,3 +19,10 @@ editor.moveTab("project", "entry", "style");
 assert.deepEqual(editor.getTabState("project"), { ...restored, openTabs: ["entry", "style"] });
 editor.moveTab("project", "foreign", "style");
 assert.deepEqual(editor.getTabState("project").openTabs, ["entry", "style"]);
+
+import { Text } from "@codemirror/state";
+import { position } from "./extensions/location.ts";
+const doc = Text.of(["one", "two", "three"]);
+assert.equal(position(doc, { line: 2, column: 2 }), 5);
+assert.equal(position(doc, { line: 200, column: 20 }), doc.length);
+assert.equal(position(doc, { line: -1, column: 0 }), 0);

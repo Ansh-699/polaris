@@ -8,15 +8,15 @@ import { ArchiveRestore, Copy, File, Folder, History, Search, Trash2, Users } fr
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { FileSearch } from "@/features/tools/file-search";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEditor } from "@/features/editor/hooks/use-editor";
-import { readDraft, searchFiles } from "@/features/tools/search";
+import { readDraft } from "@/features/tools/search";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { useFile, useFiles } from "../hooks/use-files";
+import { useFile } from "../hooks/use-files";
 import { useProject } from "../hooks/use-projects";
 
 type Props = { projectId: Id<"projects"> };
@@ -25,6 +25,7 @@ const tabs = { Search, History, Trash: Trash2, Access: Users };
 export function WorkspaceTools({ projectId }: Props) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("Search");
+  const jumping = useRef(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export function WorkspaceTools({ projectId }: Props) {
         </Button>
       </DialogTrigger>
       <DialogContent aria-describedby={undefined} className="max-h-[90dvh] w-[calc(100%-2rem)] grid-cols-1 gap-0 overflow-y-auto p-0 text-sm sm:max-w-3xl"
+        onCloseAutoFocus={event => { if (jumping.current) event.preventDefault(); jumping.current = false; }}
         onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }}>
         <DialogTitle className="sr-only">Workspace tools</DialogTitle>
         <Tabs value={tab} onValueChange={setTab} className="gap-0">
@@ -64,7 +66,7 @@ export function WorkspaceTools({ projectId }: Props) {
             ))}
           </TabsList>
           <TabsContent value="Search">
-            <FileSearch projectId={projectId} input={input} close={() => setOpen(false)} />
+            <FileSearch projectId={projectId} input={input} close={() => { jumping.current = true; setOpen(false); }} />
           </TabsContent>
           <TabsContent value="History" className="grid grid-cols-1 gap-4 p-4">
             <FileHistory projectId={projectId} />
@@ -74,45 +76,6 @@ export function WorkspaceTools({ projectId }: Props) {
         </Tabs>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function FileSearch({ projectId, input, close }: Props & { input: React.Ref<HTMLInputElement>; close: () => void }) {
-  const files = useFiles(projectId);
-  const { userId } = useAuth();
-  const { activeTabId, openFile } = useEditor(projectId);
-  const [query, setQuery] = useState("");
-  const results = searchFiles(files ?? [], query, activeTabId, userId);
-
-  return (
-    <Command shouldFilter={false} label="Search project files" className="bg-background **:data-[slot=command-input-wrapper]:h-12">
-      <CommandInput ref={input} value={query} onValueChange={setQuery} placeholder="Search file paths and code…" />
-      <CommandList className="max-h-[50dvh] p-1">
-        <CommandEmpty>{!files ? "Loading files…" : query ? "No matching files." : "Add a file to start searching."}</CommandEmpty>
-        {results.map(({ id, path, snippet, unsaved }) => (
-          <CommandItem key={id} value={id} className="cursor-pointer gap-3 px-3 py-2.5" onSelect={() => {
-            openFile(id, { pinned: true });
-            window.dispatchEvent(new Event("polaris:open-file"));
-            close();
-          }}>
-            <File className="text-primary" />
-            <div className="min-w-0">
-              <div className="truncate" title={path}>{path}</div>
-              {snippet && (
-                <div className="mt-1 truncate font-mono text-xs text-muted-foreground">
-                  <span className="mr-3">{snippet.line}</span>{snippet.before}<mark className="bg-primary/20 text-primary">{snippet.match}</mark>{snippet.after}
-                </div>
-              )}
-            </div>
-            {unsaved && <span className="ml-auto text-xs text-amber-300">Draft</span>}
-          </CommandItem>
-        ))}
-      </CommandList>
-      <div className="flex justify-between border-t bg-sidebar px-4 py-2 text-xs text-muted-foreground">
-        <span role="status">{results.length} {results.length === 1 ? "file" : "files"}</span>
-        <span className="hidden sm:flex sm:gap-3"><span>↑ ↓ Navigate</span>↵ Open file</span>
-      </div>
-    </Command>
   );
 }
 

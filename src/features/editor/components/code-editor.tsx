@@ -12,6 +12,7 @@ import { Download } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { createDraft, type SaveState } from "../draft";
+import { position, type Location } from "../extensions/location";
 import { minimap } from "../extensions/minimap";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
@@ -21,7 +22,9 @@ import { suggestion } from "../extensions/suggestion";
 import { quickEdit } from "../extensions/quick-edit";
 import { selectionTooltip } from "../extensions/selection-tooltip";
 
-export function CodeEditor({ file }: { file: Doc<"files"> }) {
+export function CodeEditor({ file, target, onJump }: {
+  file: Doc<"files">; target?: Location; onJump: (target: undefined) => void;
+}) {
   const editor = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const draft = useRef<ReturnType<typeof createDraft> | null>(null);
@@ -95,6 +98,22 @@ export function CodeEditor({ file }: { file: Doc<"files"> }) {
   useEffect(() => {
     draft.current?.update({ content: file.content ?? "", revision: file.revision ?? 0 });
   }, [file.content, file.revision]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!target || !view) return;
+    const anchor = position(view.state.doc, target);
+    const length = Number.isSafeInteger(target.length) ? Math.max(0, target.length ?? 0) : 0;
+    view.dispatch({
+      selection: { anchor, head: Math.min(anchor + length, view.state.doc.length) },
+      effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+    });
+    const frame = requestAnimationFrame(() => {
+      view.focus();
+      onJump(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, onJump, userId]);
 
   function download() {
     const link = document.createElement("a");

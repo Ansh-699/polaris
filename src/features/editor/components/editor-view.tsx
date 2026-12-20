@@ -1,6 +1,10 @@
 import Image from "next/image";
 
-import { useFile } from "@/features/projects/hooks/use-files";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { filePaths } from "@/features/tools/search";
+import type { Location } from "../extensions/location";
+import { useFile, useFiles } from "@/features/projects/hooks/use-files";
 
 import dynamic from "next/dynamic";
 import { useEditor } from "../hooks/use-editor";
@@ -15,9 +19,26 @@ const CodeEditor = dynamic(() => import("./code-editor").then(module => module.C
 });
 
 export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
-  const { activeTabId } = useEditor(projectId);
+  const { activeTabId, openFile } = useEditor(projectId);
+  const files = useFiles(projectId);
+  const [target, setTarget] = useState<Location & { fileId: Id<"files"> }>();
   const activeFile = useFile(activeTabId);
 
+
+  useEffect(() => {
+    function jump(event: Event) {
+      const detail = (event as CustomEvent<Location & { projectId: string; path: string }>).detail;
+      if (detail.projectId !== projectId) return;
+      const paths = filePaths(files ?? []);
+      const file = files?.find(file => file.type === "file" && paths.get(file._id) === detail.path);
+      if (!file) return toast.error("File unavailable. Refresh the project and try again.");
+      openFile(file._id, { pinned: true });
+      setTarget(detail.line && !file.storageId ? { ...detail, fileId: file._id } : undefined);
+      window.dispatchEvent(new Event("polaris:open-file"));
+    }
+    window.addEventListener("polaris:location", jump);
+    return () => window.removeEventListener("polaris:location", jump);
+  }, [projectId, files, openFile]);
 
   const isActiveFileBinary = activeFile && activeFile.storageId;
   const isActiveFileText = activeFile && !activeFile.storageId;
@@ -41,7 +62,8 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
           </div>
         )}
         {isActiveFileText && (
-          <CodeEditor key={activeFile._id} file={activeFile} />
+          <CodeEditor key={activeFile._id} file={activeFile}
+            target={target?.fileId === activeFile._id ? target : undefined} onJump={setTarget} />
         )}
         {isActiveFileBinary && (
           <div className="size-full flex items-center justify-center">
