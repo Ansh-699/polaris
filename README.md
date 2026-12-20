@@ -1,19 +1,76 @@
-[![Polaris](docs/banner.svg)](https://polaris.ansht.in)
+<p align="center">
+  <a href="https://polaris.ansht.in"><img src="docs/banner.svg" alt="Polaris editor on a blue star chart" width="800"></a>
+</p>
 
-**[Live app](https://polaris.ansht.in)** · [Documentation](docs/README.md) · [Setup](#setup) · [Architecture](docs/README.md#architecture)
+<h1 align="center">Polaris</h1>
 
-# Polaris
+<p align="center">
+  Write a Node.js app, keep your files in Convex and run the server in a browser tab.
+</p>
 
-Polaris is a browser editor for building and previewing Node.js projects. Sign in, choose **New**, and give your project a name. The editor saves your files to Convex. A WebContainer runs the project in your browser, so you can see the result alongside the terminal output.
+<p align="center">
+  <a href="https://polaris.ansht.in"><b>Open the editor</b></a> &nbsp;·&nbsp;
+  <a href="docs/README.md"><b>Docs</b></a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#setup">Setup</a> &nbsp;·&nbsp;
+  <a href="#checks">Checks</a>
+</p>
 
-- **Code** — organize files into folders, double-click a file to pin its tab, and navigate large files with the CodeMirror minimap.
-- **Preview** — run the project’s install and start commands, inspect the logs, and open the running app in the preview pane.
+<p align="center">
+  <a href="https://polaris.ansht.in"><img alt="Live at polaris.ansht.in" src="https://img.shields.io/badge/live-polaris.ansht.in-164FC9?style=flat-square"></a>
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-18181B?style=flat-square">
+  <img alt="Convex database" src="https://img.shields.io/badge/Convex-database-A74913?style=flat-square">
+  <img alt="WebContainer runtime" src="https://img.shields.io/badge/WebContainer-runtime-176497?style=flat-square">
+</p>
 
-Try the [one-file example](docs/README.md#first-preview) to run a small HTTP server without installing anything on your computer.
+## Run your first project
+
+Open Polaris in desktop Chrome or Edge, sign in and choose **New**. Name the project `hello-polaris`. The [one-file example](docs/README.md#first-preview) starts an HTTP server with a single `package.json`. Once the file saves, open **Preview** to see **Hello from Polaris**.
+
+| In the editor | What to try |
+| --- | --- |
+| **Projects** | Press `Ctrl+K` or `⌘K` to find a saved project. Use `Ctrl+J` or `⌘J` to create one. |
+| **Code** | Hover over the project name to add a file or folder. Double-click a file to pin its tab, then use the minimap to move through the code. |
+| **Preview** | Watch `npm install` and `npm run dev` in the terminal. Change the commands in **Preview settings** or choose **Restart container** to run them again. |
+
+![Polaris editing a small Node.js server with package.json and server.js open](docs/editor.png)
+
+## Architecture
+
+Vercel serves the editor. Clerk authenticates the user, and Convex stores projects and files. A WebContainer on the user’s device runs the project’s own Node.js process.
+
+```mermaid
+flowchart TB
+    V["Next.js on Vercel"] -->|Serve editor| E
+    C["Clerk"] -->|Session and Convex token| E
+    subgraph Browser["Browser tab"]
+        E["CodeMirror and file explorer"]
+        E -->|Mount project files| W["WebContainer"]
+        W -->|Start dev server| P["Preview and terminal"]
+    end
+    E -->|Save by file ID| D[("Convex")]
+    D -->|Stream project changes| E
+    classDef app fill:#102552,stroke:#5795ED,color:#F5F9FF
+    classDef data fill:#E1EDFF,stroke:#165BB6,color:#0B2950
+    class E,W,P app
+    class C,D,V data
+```
+
+Polaris waits 1.5 seconds after you stop typing to save. Switching to another file sends the pending edit immediately. If a write fails, **Copy text** lets you recover the unsaved contents. See the [autosave sequence](docs/README.md#autosave) for the ownership check and preview update.
+
+### Repository map
+
+| Component | Responsibility |
+| --- | --- |
+| [Providers](src/components/providers.tsx) | Connects Clerk sessions to Convex. |
+| [Projects](src/features/projects/) | Manages the project list, file explorer, editor layout and preview controls. |
+| [Editor](src/features/editor/) | Owns CodeMirror extensions, tabs and autosave. |
+| [Preview](src/features/preview/) | Mounts files, starts the WebContainer and streams terminal output. |
+| [Convex](convex/) | Defines the data model and checks project ownership before reads and writes. |
 
 ## Setup
 
-Use Node.js 24, npm, a [Clerk application](https://dashboard.clerk.com/) and a [Convex project](https://dashboard.convex.dev/). The editor and preview work without AI credentials.
+Use Node.js 24, npm, a [Clerk application](https://dashboard.clerk.com/) and a [Convex project](https://dashboard.convex.dev/). The editor and preview work without an AI key.
 
 ```sh
 git clone https://github.com/Ansh-699/polaris-public.git
@@ -21,25 +78,33 @@ cd polaris-public
 npm ci
 ```
 
-1. Enable the [Clerk and Convex integration](https://docs.convex.dev/auth/clerk). The JWT template and its audience must both be `convex`.
-2. In `.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` using the Clerk development instance.
-3. Set `CLERK_JWT_ISSUER_DOMAIN` on the **Convex development deployment** to the issuer URL shown by Clerk.
-4. Run `npx convex dev`. Select your project and leave the process running. The CLI writes the deployment name and public Convex URL to `.env.local`.
-5. In a second terminal, run `npm run dev` and open [localhost:3000](http://localhost:3000).
+Enable the [Clerk and Convex integration](https://docs.convex.dev/auth/clerk). Name the JWT template `convex` and set its audience to `convex`. Add your Clerk development keys to `.env.local`.
+
+```dotenv
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+```
+
+Set `CLERK_JWT_ISSUER_DOMAIN` on the **Convex development deployment** to the issuer URL from Clerk. Run `npx convex dev` and select that project. The CLI writes the Convex deployment name and public URL to `.env.local`. Leave it running.
+
+In another terminal, run `npm run dev` and open [localhost:3000](http://localhost:3000).
 
 ## Checks
 
-Run these against a development setup with `ANTHROPIC_API_KEY` unset. Start the local server before the route check.
+With the app running and `ANTHROPIC_API_KEY` unset, run the first two checks. Stop the Next.js development server before building.
 
 ```sh
-npm run build
+node scripts/check-autosave.mjs
 node scripts/check-no-ai.mjs http://localhost:3000
+npm run build
 ```
 
-The [route check](scripts/check-no-ai.mjs) verifies the homepage, preview headers, disabled AI routes and authentication requirements for GitHub actions. For a manual check, [create a project, reload it and run the preview](docs/README.md#first-preview).
+The [autosave check](scripts/check-autosave.mjs) covers rapid edits, tab switches and empty files. The [route check](scripts/check-no-ai.mjs) verifies the home page, preview headers, disabled AI endpoints and authentication on GitHub actions. For a browser check, edit a file, switch tabs immediately, then reload after the write completes and run the preview.
 
-## Documentation
+## Deployment
 
-[How autosave works](docs/README.md#autosave) · [Production deployment](docs/README.md#deployment) · [Optional integrations](docs/README.md#optional-integrations) · [Troubleshooting](docs/README.md#troubleshooting)
+Vercel builds `main` with Next.js and Node.js 24. [Deploy Convex functions separately](docs/README.md#deployment). Keep the cross-origin headers in [next.config.ts](next.config.ts) so the browser can boot WebContainers.
 
-This repository has no license file. Confirm permission before redistributing the source and review [WebContainer terms](https://webcontainers.io/enterprise) for commercial use.
+The live editor supports blank projects. AI features and in-app GitHub import and export are disabled. See [optional integrations](docs/README.md#optional-integrations) and [troubleshooting](docs/README.md#troubleshooting).
+
+Review the [WebContainer terms](https://webcontainers.io/enterprise) before commercial use.
