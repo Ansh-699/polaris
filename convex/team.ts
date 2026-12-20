@@ -34,6 +34,7 @@ export const join = mutation({
     const projectId = project._id;
     if (subject !== project.ownerId && !await membership(ctx, projectId, subject)) {
       await ctx.db.insert("collaborators", { projectId, userId: subject });
+      await ctx.db.patch("projects", projectId, { requiresReview: true });
       await ctx.db.delete("invitations", invite._id);
     }
     return projectId;

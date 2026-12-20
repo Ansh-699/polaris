@@ -32,7 +32,14 @@ export async function findProject(ctx: QueryCtx, id: Id<"projects">) {
   const { subject } = await verifyAuth(ctx);
   const project = await ctx.db.get("projects", id);
   if (!project || project.deletedAt !== undefined) return null;
-  if (project.ownerId === subject) return project;
+  if (project.ownerId === subject) {
+    // Also protect projects shared before the review flag was introduced.
+    if (!project.requiresReview && await ctx.db.query("collaborators")
+      .withIndex("by_project_user", q => q.eq("projectId", id)).first()) {
+      return { ...project, requiresReview: true };
+    }
+    return project;
+  }
   return await membership(ctx, id, subject) ? sharedProject(project) : null;
 }
 

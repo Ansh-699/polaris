@@ -120,6 +120,7 @@ export const duplicate = mutation({
     const source = await requireOwner(ctx, id);
     const updatedAt = Date.now();
     const projectId = await ctx.db.insert("projects", {
+      requiresReview: (await findProject(ctx, id))?.requiresReview,
       importStatus: source.importStatus, ownerId: source.ownerId, name: source.name.slice(0, 93) + " (copy)", settings: source.settings, updatedAt,
     });
     await copyTree(ctx, projectId, await activeFiles(ctx, id));
@@ -195,6 +196,7 @@ export const invite = mutation({
     }
     if (!await membership(ctx, id, userId)) {
       await ctx.db.insert("collaborators", { projectId: id, userId });
+      await ctx.db.patch("projects", id, { requiresReview: true });
     }
   },
 });
@@ -204,7 +206,10 @@ export const revoke = mutation({
   handler: async (ctx, { id, userId }) => {
     await requireOwner(ctx, id);
     const member = await membership(ctx, id, userId);
-    if (member) await ctx.db.delete("collaborators", member._id);
+    if (member) {
+      await ctx.db.delete("collaborators", member._id);
+      await ctx.db.patch("projects", id, { requiresReview: true });
+    }
     const cursor = await ctx.db.query("presence").withIndex("by_project_user", q =>
       q.eq("projectId", id).eq("userId", userId)).unique();
     if (cursor) await ctx.db.delete("presence", cursor._id);

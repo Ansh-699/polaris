@@ -7,6 +7,7 @@ export default defineSchema({
     ownerId: v.string(),
     starter: v.optional(v.boolean()),
     pinned: v.optional(v.boolean()),
+    requiresReview: v.optional(v.boolean()),
     playgroundKey: v.optional(v.string()),
     deletedAt: v.optional(v.number()),
     updatedAt: v.number(),

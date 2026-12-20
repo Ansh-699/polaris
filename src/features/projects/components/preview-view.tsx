@@ -53,8 +53,9 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const project = useProject(projectId);
   const { userId } = useAuth();
   const owner = !!userId && userId === project?.ownerId;
-  const [trusted, setTrusted] = useState<string>();
-  const review = !!project && (!owner || !!project.importStatus) && trusted !== projectId;
+  // Grant applies only to this open workspace. Adding an editor must not discard a running shell.
+  const [trusted, setTrusted] = useState(owner && !project?.requiresReview && !project?.importStatus ? projectId : "");
+  const review = !!project && (!owner || project.requiresReview || !!project.importStatus) && trusted !== projectId;
   const [showTerminal, setShowTerminal] = useState(true);
   const [tab, setTab] = useState("logs");
   const [shellStarted, setShellStarted] = useState(false);

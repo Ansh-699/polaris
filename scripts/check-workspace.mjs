@@ -72,6 +72,7 @@ assert.equal((await owner.query(files.getFile, { id })).content, "12");
 assert.equal(await owner.query(files.getFile, { id: removed }), null);
 
 const copy = await owner.mutation(projects.duplicate, project);
+assert.equal((await owner.query(projects.getById, { id: copy })).requiresReview, true);
 const copied = await owner.query(files.getFiles, { projectId: copy });
 assert.equal(copied.length, 2);
 assert.equal(copied[1].parentId, copied[0]._id);
@@ -170,6 +171,7 @@ assert.equal((await owner.query(files.getFiles, { projectId: recovered })).lengt
 assert.equal((await owner.query(files.getFiles, team)).length, keptFiles.length + 1);
 assert.equal(await editor.query(projects.getById, { id: recovered }), null);
 await owner.mutation(projects.revoke, { id: kept, userId });
+assert.equal((await owner.query(projects.getById, { id: kept })).requiresReview, true);
 await assert.rejects(editor.mutation(api.team.heartbeat, point));
 assert.deepEqual(await owner.query(api.team.peers, team), []);
 await owner.mutation(projects.deleteCheckpoint, { id: saved._id });
