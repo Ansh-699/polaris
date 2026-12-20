@@ -8,13 +8,13 @@ import schema from "../convex/schema.ts";
 const root = new URL("../convex/", import.meta.url).href;
 registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(root) && specifier.startsWith("./") && !/\.[jt]s$/.test(specifier)) {
+    if (context.parentURL?.startsWith(root) && specifier.startsWith(".") && !/\.[jt]s$/.test(specifier)) {
       specifier += specifier.startsWith("./_generated/") ? ".js" : ".ts";
     }
     return next(specifier, context);
   },
 });
-const modules = Object.fromEntries(["_generated/api.js", "projects.ts", "files.ts", "conversations.ts"].map(
+const modules = Object.fromEntries(["_generated/api.js", "exchange.ts", "projects.ts", "files.ts", "conversations.ts"].map(
   (path) => [path, () => import(root + path)],
 ));
 const db = convexTest({ schema, modules, transactionLimits: true });
@@ -97,3 +97,18 @@ for (const template of ["react", "typescript", "tailwind", "node", "html"]) {
   const manifest = (await owner.query(files.getFiles, { projectId })).find((file) => file.name === "package.json");
   assert.ok(JSON.parse(manifest.content).scripts.dev);
 }
+
+const sources = [{ path: "src/main.js", content: "document.title = 'hello'" }];
+const archived = await owner.mutation(api.exchange.importFiles, { name: "Demo", files: sources });
+const snapshot = { projectId: archived, files: sources };
+await assert.rejects(owner.mutation(api.exchange.importFiles, { name: "Invalid", files: [{ path: "../escape", content: "" }] }));
+await assert.rejects(editor.mutation(api.exchange.publish, snapshot));
+await assert.rejects(owner.mutation(api.exchange.publish, { ...snapshot, files: [{ path: ".env", content: "" }] }));
+const link = { id: await owner.mutation(api.exchange.publish, snapshot) };
+const demo = await db.query(api.exchange.read, link);
+assert.deepEqual(demo.files, sources);
+assert.equal(demo.ownerId, undefined);
+assert.equal(demo.projectId, undefined);
+await assert.rejects(editor.mutation(api.exchange.revoke, link));
+await owner.mutation(api.exchange.revoke, link);
+assert.equal(await db.query(api.exchange.read, link), null);
