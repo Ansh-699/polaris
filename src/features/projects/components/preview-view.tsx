@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useAuth } from "@clerk/nextjs";
 import { Allotment } from "allotment";
@@ -31,6 +31,24 @@ const steps = [
   { id: "starting", label: "Launch server" },
 ];
 
+function SlowStartup({ booting, retry, logs }: { booting: boolean; retry: () => void; logs: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 30_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return <div className="max-w-72 space-y-2 text-sm text-muted-foreground">
+    <p role="status">{booting
+      ? "Still starting the workspace. Try a separate tab in desktop Chrome or Edge."
+      : "This step is taking longer than usual. Check the latest log output before restarting."}</p>
+    <div className="flex flex-wrap gap-2">
+      {!booting && <Button size="sm" variant="outline" onClick={logs}>View logs</Button>}
+      <Button size="sm" variant="outline" onClick={retry}><RefreshCw />Restart</Button>
+    </div>
+  </div>;
+}
+
 export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const project = useProject(projectId);
   const { userId } = useAuth();
@@ -55,6 +73,11 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
       </p>
       <Button className="w-fit" onClick={() => setTrusted(projectId)}>Run preview</Button>
     </div>;
+  }
+
+  function showLogs() {
+    setShowTerminal(true);
+    setTab("logs");
   }
 
   const step = steps.findIndex(item => item.id === status);
@@ -102,6 +125,10 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
       <div className="min-h-0 flex-1">
         <Allotment vertical defaultSizes={[74, 26]}>
           <Allotment.Pane minSize={80}>
+            {pending && <div aria-hidden className="space-y-3 p-6 motion-safe:animate-pulse">
+              <div className="h-4 w-2/3 rounded bg-muted" />
+              <div className="h-4 w-1/2 rounded bg-muted" />
+            </div>}
             {status === "idle" && !pending && (
               <p className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
                 Add a root package.json with a dev script or set custom commands in Preview settings.
@@ -111,11 +138,14 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               <div className="flex size-full flex-col items-center justify-center gap-3 overflow-auto p-4 text-center">
                 <AlertTriangle className="size-5 shrink-0 text-amber-400" />
                 <p role="alert" className="max-w-md text-sm break-words text-muted-foreground">{error}</p>
-                <Button size="sm" variant="outline" onClick={restart}><RefreshCw />Restart</Button>
+                <div className="flex flex-wrap gap-2">
+                  {terminalOutput && <Button size="sm" variant="outline" onClick={showLogs}>View logs</Button>}
+                  <Button size="sm" variant="outline" onClick={restart}><RefreshCw />Restart</Button>
+                </div>
               </div>
             )}
             {step >= 0 && (
-              <div className="grid size-full place-items-center overflow-auto">
+              <div className="grid size-full place-content-center gap-2 overflow-auto p-3">
                 <ol aria-label="Preview startup" className="space-y-3 p-4 text-sm">
                   {steps.map(({ id, label }, index) => (
                     <li key={id} aria-current={index === step ? "step" : undefined}
@@ -127,6 +157,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                     </li>
                   ))}
                 </ol>
+                <SlowStartup key={status} booting={status === "booting"} retry={restart} logs={showLogs} />
               </div>
             )}
             {previewUrl && <PreviewFrame url={previewUrl} device={device} />}
@@ -137,7 +168,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               setTab(value);
               if (value === "shell") setShellStarted(true);
             }} inert={!showTerminal} className="h-full gap-0 bg-sidebar">
-              <TabsList aria-label="Preview tools" className="h-9 w-full shrink-0 justify-start rounded-none border-b bg-sidebar">
+              <TabsList aria-label="Preview tools" className="h-9 w-full shrink-0 justify-start overflow-x-auto rounded-none border-b bg-sidebar">
                 <TabsTrigger value="logs" className="flex-none text-xs"><List className="size-3.5" />Logs</TabsTrigger>
                 <TabsTrigger value="shell" data-feature="shell" className="flex-none text-xs"><SquareTerminal className="size-3.5" />Shell</TabsTrigger>
                 {owner && <TabsTrigger value="packages" data-feature="packages" className="flex-none text-xs"><Package className="size-3.5" />Packages</TabsTrigger>}
