@@ -40,7 +40,17 @@ assert.equal(readPlayDraft("guest"), undefined);
 store.set("guest", "{");
 assert.equal(readPlayDraft("guest"), undefined);
 
+// Delay the page load event until every isolated frame has posted its result.
+const finished = Promise.withResolvers();
 const server = createServer((req, res) => {
+  if (req.url === "/wait.js") {
+    res.setHeader("Content-Type", "text/javascript");
+    return finished.promise.then(() => res.end());
+  }
+  if (req.url === "/done") {
+    finished.resolve();
+    return res.end();
+  }
   if (req.url === "/play-runtime.js") {
     res.writeHead(200, { "Content-Type": "text/javascript" });
     return res.end(runtime);
@@ -59,21 +69,21 @@ const server = createServer((req, res) => {
       return document.body.appendChild(frame);
     });
     const results = [];
-    const wait = setInterval(() => { if (results.filter(Boolean).length === framesToTest.length) clearInterval(wait); }, 10);
     onmessage = ({ source, origin, data }) => {
       if (origin !== "null") return;
       const index = framesToTest.findIndex(frame => source === frame.contentWindow);
       results[index] = data.error ? "error" : data.checks;
       document.querySelector("output").textContent = JSON.stringify(results);
+      if (results.filter(Boolean).length === framesToTest.length) fetch("/done");
     };
-  </script>`);
+  </script><script async src="/wait.js"></script>`);
 });
 const profile = mkdtempSync(join(tmpdir(), "polaris-play-"));
 try {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const { stdout } = await promisify(execFile)(process.env.CHROME_BIN || "google-chrome", [
     "--headless", "--disable-background-networking", "--user-data-dir=" + profile,
-    "--dump-dom", "--virtual-time-budget=5000", "http://127.0.0.1:" + server.address().port,
+    "--dump-dom", "http://127.0.0.1:" + server.address().port,
   ], { timeout: 15000 });
   const pending = [false, false, false];
   const expected = [...Object.keys(lessons).flatMap(() => [pending, [true, true, true]]), "error", pending];
