@@ -8,11 +8,13 @@ import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 // The SDK permits a single boot at a time, including cancelled sessions.
 let pendingBoot = Promise.resolve();
 
-interface UseWebContainerProps {
-  projectId: Id<"projects">;
+type UseWebContainerProps = {
   enabled: boolean;
   settings?: Doc<"projects">["settings"];
-}
+} & (
+  | { projectId: Id<"projects">; snapshotFiles?: never }
+  | { projectId: null; snapshotFiles: Doc<"snapshots">["files"] }
+);
 
 interface PreviewState {
   status: "idle" | "booting" | "installing" | "starting" | "running" | "error";
@@ -30,15 +32,17 @@ const idle: PreviewState = {
   container: null,
 };
 
-export const useWebContainer = ({ projectId, enabled, settings }: UseWebContainerProps) => {
+export const useWebContainer = ({ projectId, snapshotFiles, enabled, settings }: UseWebContainerProps) => {
   const files = useFiles(projectId);
   const manifest = files?.find(file => !file.parentId && file.type === "file" && file.name === "package.json");
   const [restartKey, setRestartKey] = useState(0);
   const restart = useCallback(() => setRestartKey(key => key + 1), []);
   const installCommand = settings?.installCommand?.trim() || "npm install";
   const devCommand = settings?.devCommand?.trim() || "npm run dev";
-  const ready = enabled && !!files;
-  const runnable = !!manifest?.content?.trim() || installCommand !== "npm install" || devCommand !== "npm run dev";
+  const ready = enabled && !!(files || snapshotFiles);
+  const runnable = snapshotFiles
+    ? snapshotFiles.some(file => file.path === "package.json" && file.content.trim())
+    : !!manifest?.content?.trim() || installCommand !== "npm install" || devCommand !== "npm run dev";
   const session = useMemo(
     () => ready ? { projectId, restartKey, installCommand, devCommand, runnable } : null,
     [ready, projectId, restartKey, installCommand, devCommand, runnable]
@@ -57,8 +61,8 @@ export const useWebContainer = ({ projectId, enabled, settings }: UseWebContaine
 
   useEffect(() => {
     if (!session) return;
-    const initialFiles = snapshot();
-    if (!initialFiles) return;
+    const filesAtBoot = snapshot();
+    if (!filesAtBoot && !snapshotFiles) return;
 
     let closed = false;
     let container: WebContainer | undefined;
@@ -72,7 +76,9 @@ export const useWebContainer = ({ projectId, enabled, settings }: UseWebContaine
     };
 
     const start = async (instance: WebContainer) => {
-      let previous = previewFiles(initialFiles);
+      let previous = snapshotFiles
+        ? new Map(snapshotFiles.map(({ path, content }) => [path, content]))
+        : previewFiles(filesAtBoot!);
       await instance.mount(buildFileTree(previous));
       if (closed) return;
 
@@ -140,7 +146,7 @@ export const useWebContainer = ({ projectId, enabled, settings }: UseWebContaine
       unsubscribe?.();
       container?.teardown();
     };
-  }, [session, log]);
+  }, [session, log, snapshotFiles]);
 
   const active = preview.session === session ? preview : idle;
   useEffect(() => {
