@@ -1,3 +1,4 @@
+import { DisplayPreference } from "@/components/contrast";
 import { Usage } from "@/components/usage";
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
@@ -36,6 +37,7 @@ export default function RootLayout({
         >
           <Providers>
             {children}
+            <DisplayPreference />
             <Usage />
             <Toaster />
           </Providers>

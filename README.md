@@ -100,6 +100,10 @@ Set `CLERK_JWT_ISSUER_DOMAIN` on the **Convex development deployment** to the is
 
 In another terminal, run `npm run dev` and open [localhost:3000](http://localhost:3000).
 
+## Display preferences
+
+Open the [guide](https://polaris.ansht.in/guide) to enable a high contrast theme. The setting stays in this browser.
+
 ## Checks
 
 [GitHub Actions](.github/workflows/checks.yml) runs these checks on pull requests and pushes to `main`. The template check installs and builds the four client starters in temporary directories and checks the Node.js server syntax. The playground check needs Chrome (`google-chrome` or `CHROME_BIN`).

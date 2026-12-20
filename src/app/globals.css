@@ -184,3 +184,17 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+html[data-high-contrast] {
+  --background: #070e1a;
+  --sidebar: #050b15;
+  --muted-foreground: #d2e4fb;
+  --foreground: #fff;
+  --border: #708dae;
+  --input: #88aace;
+  --separator-border: #88aace;
+  --ring: #d9f5ff;
+}
+html[data-high-contrast] :is(main, .cm-editor, .cm-gutters) { background-color: #070e1a; color: #fff; }
+html[data-high-contrast] main :is(p, aside, nav, header) { color: #e1eeff; border-color: #829dbd; }
+html[data-high-contrast] .cm-content { font-weight: 500; }
