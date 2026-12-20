@@ -30,3 +30,29 @@ assert.equal(parseManifest('{"dependencies": []}'), null);
 assert.throws(() => packageChange(manifest, { ...pkg, name: "--global" }, true));
 assert.throws(() => packageChange(manifest, { ...pkg, version: "file:../pkg" }, false));
 assert.deepEqual(searchResults({ objects: [{ package: pkg }, { package: { ...pkg, name: "../pkg" } }] }), [pkg]);
+
+import { scanShell } from "./utils/file-tree.ts";
+const shellFiles = {
+  ".": ["src", "node_modules", "dist", ".env", "package.json", "new.ts"],
+  src: ["index.ts", ".hidden", "raw", "binary", "symlink"],
+};
+const contents = {
+  "package.json": "{}",
+  "new.ts": "hello",
+  "src/index.ts": "edited",
+  "src/raw": new Uint8Array([255]),
+  "src/binary": new Uint8Array([0]),
+};
+const fs = {
+  readdir: dir => shellFiles[dir].map(name => ({
+    name, isDirectory: () => name in shellFiles, isFile: () => !(name in shellFiles) && name !== "symlink",
+  })),
+  readFile: path => {
+    assert.ok(Object.hasOwn(contents, path));
+    return typeof contents[path] === "string" ? new TextEncoder().encode(contents[path]) : contents[path];
+  },
+};
+assert.deepEqual(await scanShell(fs, files), {
+  changes: [{ path: "new.ts", content: "hello" }, { path: "src/index.ts", content: "edited" }],
+  skipped: 2,
+});

@@ -47,3 +47,29 @@ export function shellPath(path: string) {
     name.length <= 255 && !/[\\:\0\r\n]/.test(name) && !name.startsWith(".") && !excluded.test(name) &&
     !/^(?:dist|build|out|coverage|target|vendor|tmp|cache|__pycache__|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|id_(?:rsa|dsa|ecdsa|ed25519)|(?:secrets?|credentials?)(?:\..*)?|.*\.(?:map|log|tsbuildinfo|crt|cer|der|jks|keystore))$/i.test(name));
 }
+
+export async function scanShell(fs: import("@webcontainer/api").FileSystemAPI, files: Doc<"files">[]) {
+  const saved = previewFiles(files);
+  const changes: { path: string; content: string }[] = [];
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const queue = [""];
+  let visited = 0, total = 0, skipped = 0;
+  for (const dir of queue) {
+    for (const entry of await fs.readdir(dir || ".", { withFileTypes: true })) {
+      const path = dir ? dir + "/" + entry.name : entry.name;
+      if (!shellPath(path)) continue;
+      if (++visited > 1000) throw new Error("Too many files to review. Remove generated files and try again.");
+      if (entry.isDirectory()) queue.push(path);
+      if (!entry.isFile()) continue;
+      const bytes = await fs.readFile(path);
+      if (bytes.length > 750_000 || bytes.includes(0)) { skipped++; continue; }
+      let content: string;
+      try { content = decoder.decode(bytes); } catch { skipped++; continue; }
+      if (saved.get(path) === content) continue;
+      total += bytes.length;
+      if (total > 4_000_000) throw new Error("Shell changes exceed 4 MB. Remove generated files and try again.");
+      changes.push({ path, content });
+    }
+  }
+  return { changes, skipped };
+}

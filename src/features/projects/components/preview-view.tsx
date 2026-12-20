@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { useWebContainer } from "@/features/preview/hooks/use-webcontainer";
+import { ShellChanges } from "@/features/preview/components/shell-changes";
 import { PackageManager } from "@/features/preview/components/package-manager";
 import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
@@ -141,7 +142,10 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               <TabsContent value="shell" forceMount className="flex min-h-0 flex-col data-[state=inactive]:hidden">
                 {container && shellStarted ? (
                   <>
-                    <p className="px-2 pt-1 text-xs text-muted-foreground">Shell changes last until restart.</p>
+                    <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1">
+                      <p className="text-xs text-muted-foreground">Shell changes last until restart.</p>
+                      <ShellChanges container={container} projectId={projectId} />
+                    </div>
                     <div className="min-h-0 flex-1"><PreviewTerminal shell={container} active={tab === "shell" && showTerminal} /></div>
                   </>
                 ) : <p className="p-3 text-xs text-muted-foreground">{error || "Waiting for workspace…"}</p>}
