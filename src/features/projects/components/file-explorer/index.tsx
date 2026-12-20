@@ -17,6 +17,20 @@ import { CreateInput } from "./create-input"
 import { LoadingRow } from "./loading-row"
 import { Tree } from "./tree"
 
+export function useOpenEntryFile(projectId: Id<"projects">) {
+  const rootFiles = useFolderContents({ projectId });
+  const { openFile, activeTabId } = useEditor(projectId);
+  const initialized = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rootFiles?.length || initialized.current === projectId) return;
+    initialized.current = projectId;
+    const entry = ["App.jsx", "App.tsx", "server.js", "index.html"]
+      .map(name => rootFiles.find(file => file.type === "file" && file.name === name))
+      .find(Boolean);
+    if (entry && !activeTabId) openFile(entry._id, { pinned: true });
+  }, [rootFiles, projectId, activeTabId, openFile]);
+}
+
 export const FileExplorer = ({ 
   projectId
 }: { 
@@ -33,15 +47,6 @@ export const FileExplorer = ({
     projectId,
     enabled: isOpen,
   });
-
-  const { openFile, activeTabId } = useEditor(projectId);
-  const initialized = useRef<string | null>(null);
-  useEffect(() => {
-    if (!rootFiles || initialized.current === projectId) return;
-    initialized.current = projectId;
-    const entry = rootFiles.find((file) => file.type === "file" && file.name === "App.jsx");
-    if (entry && !activeTabId) openFile(entry._id, { pinned: true });
-  }, [rootFiles, projectId, activeTabId, openFile]);
 
   const createFile = useCreateFile();
   const createFolder = useCreateFolder();
@@ -66,26 +71,20 @@ export const FileExplorer = ({
 
   return (
     <div className="h-full bg-sidebar">
-      <ScrollArea>
-        <div
-          role="button"
-          onClick={() => setIsOpen((value) => !value)}
-          className="group/project cursor-pointer w-full text-left flex items-center gap-0.5 h-5.5 bg-accent font-bold"
-        >
-          <ChevronRightIcon
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground",
-              isOpen && "rotate-90"
-            )}
-          />
-          <p className="text-xs uppercase line-clamp-1">
-            {project?.name ?? "Loading..."}
-          </p>
-          <div className="opacity-0 group-hover/project:opacity-100 transition-none duration-0 flex items-center gap-0.5 ml-auto">
+      <ScrollArea className="h-full">
+        <div className="flex h-9 items-center gap-0.5 border-b px-1 text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => setIsOpen((value) => !value)}
+            aria-expanded={isOpen}
+            className="flex h-full min-w-0 flex-1 items-center gap-1 text-left text-xs font-semibold text-foreground"
+          >
+            <ChevronRightIcon className={cn("size-4 shrink-0", isOpen && "rotate-90")} />
+            <span className="truncate">{project?.name ?? "Loading…"}</span>
+          </button>
+          <div className="flex items-center gap-0.5 [@media(pointer:coarse)]:[&_button]:size-8">
             <Button
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
+              onClick={() => {
                 setIsOpen(true);
                 setCreating("file");
               }}
@@ -97,9 +96,7 @@ export const FileExplorer = ({
               <FilePlusCornerIcon className="size-3.5" />
             </Button>
             <Button
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
+              onClick={() => {
                 setIsOpen(true);
                 setCreating("folder");
               }}
@@ -111,11 +108,7 @@ export const FileExplorer = ({
               <FolderPlusIcon className="size-3.5" />
             </Button>
             <Button
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                setCollapseKey((prev) => prev + 1);
-              }}
+              onClick={() => setCollapseKey((prev) => prev + 1)}
               aria-label="Collapse all"
               title="Collapse all"
               variant="highlight"
