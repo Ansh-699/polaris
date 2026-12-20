@@ -114,7 +114,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
           </Allotment.Pane>
 
           <Allotment.Pane visible={showTerminal} minSize={120}>
-            <Tabs value={tab} onValueChange={value => {
+            <Tabs activationMode="manual" value={tab} onValueChange={value => {
               setTab(value);
               if (value === "shell") setShellStarted(true);
             }} inert={!showTerminal} className="h-full gap-0 bg-sidebar">

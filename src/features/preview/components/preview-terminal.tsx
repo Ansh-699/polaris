@@ -28,9 +28,8 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
       disableStdin: !shell,
       cursorBlink: !!shell,
       fontSize: 12,
-      fontFamily: getComputedStyle(element).fontFamily,
-      allowTransparency: true,
-      theme: { background: "#00000000", foreground: "#d5e0ed", cursor: "#a9d9ff" },
+      fontFamily: getComputedStyle(element).getPropertyValue("--font-plex-mono") || "monospace",
+      theme: { background: "#101826", foreground: "#d5e0ed", cursor: "#a9d9ff" },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -80,7 +79,9 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
   }, [shell, session]);
 
   useEffect(() => {
-    if (shell && active) terminal.current?.focus();
+    if (!shell || !active) return;
+    const frame = requestAnimationFrame(() => terminal.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [shell, active, session]);
 
   useEffect(() => {
@@ -94,7 +95,7 @@ export const PreviewTerminal = ({ output = "", shell, active }: PreviewTerminalP
   }, [output, shell]);
 
   return (
-    <div className="relative h-full bg-sidebar">
+    <div className="relative h-full bg-[#101826]">
       <div ref={host} className="h-full p-2 font-mono [&_.xterm]:h-full!" />
       {exited && (
         <Button

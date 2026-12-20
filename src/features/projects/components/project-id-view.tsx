@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Allotment } from "allotment";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Allotment, type AllotmentHandle } from "allotment";
 import { useAuth } from "@clerk/nextjs";
 import { CodeXml, Columns2, Monitor, PanelLeft } from "lucide-react";
 
@@ -12,6 +12,7 @@ import { EditorView } from "@/features/editor/components/editor-view";
 import { useEditorStore } from "@/features/editor/store/use-editor-store";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { useProject } from "../hooks/use-projects";
 import { FileExplorer, useOpenEntryFile } from "./file-explorer";
 import { PreviewView } from "./preview-view";
 import { ExportPopover } from "./export-popover";
@@ -40,9 +41,11 @@ function readLayout() {
 }
 
 export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
-  const { has } = useAuth();
+  const { has, userId } = useAuth();
+  const project = useProject(projectId);
   useOpenEntryFile(projectId);
   const workspace = useRef<HTMLDivElement>(null);
+  const split = useRef<AllotmentHandle>(null);
   const [layout, setLayout] = useState(readLayout);
   const [compact, setCompact] = useState<boolean>();
   const [drawer, setDrawer] = useState(false);
@@ -73,6 +76,16 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const mode = compact ? "mobile" : "desktop";
   const view = layout[mode];
   const showFiles = !compact && layout.files;
+
+  // Allotment caches the last full-width pane when switching between single views.
+  useLayoutEffect(() => {
+    if (view !== "Split" || !workspace.current || !split.current) return;
+    const width = workspace.current.clientWidth;
+    const [left, right] = layout.sizes;
+    const code = Math.round(width * left / (left + right));
+    split.current.resize([code, width - code]);
+  }, [view, layout.sizes, compact]);
+
   function select(name: string) {
     setLayout((layout) => ({ ...layout, [mode]: name }));
   }
@@ -150,13 +163,13 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
               )))}
             </TabsList>
             <div className="ml-auto flex h-full">
-              {has?.({ plan: "pro" }) && <ExportPopover projectId={projectId} />}
+              {userId && project?.ownerId === userId && has?.({ plan: "pro" }) && <ExportPopover projectId={projectId} />}
             </div>
           </div>
           <TabsContent value={view} className="min-h-0">
-            <Allotment defaultSizes={layout.sizes}
+            <Allotment ref={split} defaultSizes={layout.sizes}
               onDragEnd={(sizes) => setLayout((layout) => ({ ...layout, sizes }))}>
-              <Allotment.Pane visible={view !== "Preview"} minSize={view === "Split" ? 480 : 0}>
+              <Allotment.Pane visible={view !== "Preview"} className="max-w-full" minSize={view === "Split" ? 480 : 0}>
                 <div inert={view === "Preview"} className="h-full">
                   <Allotment defaultSizes={[205, 540]}>
                     <Allotment.Pane visible={showFiles} minSize={160} maxSize={370} preferredSize={205}>
@@ -168,7 +181,7 @@ export const ProjectIdView = ({ projectId }: { projectId: Id<"projects"> }) => {
                   </Allotment>
                 </div>
               </Allotment.Pane>
-              <Allotment.Pane visible={view !== "Code"} minSize={view === "Split" ? 320 : 0}>
+              <Allotment.Pane visible={view !== "Code"} className="max-w-full" minSize={view === "Split" ? 320 : 0}>
                 <div inert={view === "Code"} className="h-full"><PreviewView projectId={projectId} /></div>
               </Allotment.Pane>
             </Allotment>
