@@ -105,6 +105,8 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@clerk/testing": "^2.3.22",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
