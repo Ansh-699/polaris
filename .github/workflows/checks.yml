@@ -28,6 +28,8 @@ jobs:
       - run: node scripts/check-autosave.mjs && npx tsx scripts/check-draft.ts
       - run: node --import tsx scripts/check-templates.mjs
       - run: node src/features/preview/check-preview.mjs
+      - run: node src/features/preview/check-shell.mjs
+      - run: node src/features/editor/check-tabs.mjs
       - run: node src/features/tools/check-search.mjs
       - run: node --import tsx src/features/exchange/check-archive.mjs
       - run: npm run build

@@ -24,7 +24,7 @@ export function Checkpoints({ projectId }: { projectId: Id<"projects"> }) {
   const [busy, setBusy] = useState(false);
   if (!owner) return null;
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true);
     try { await action(); }
     catch (error) { toast.error(error instanceof ConvexError ? String(error.data) : "Check your connection and try again."); }

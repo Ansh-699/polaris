@@ -14,7 +14,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const modules = Object.fromEntries(["_generated/api.js", "exchange.ts", "projects.ts", "files.ts", "conversations.ts"].map(
+const modules = Object.fromEntries(["_generated/api.js", "exchange.ts", "team.ts", "projects.ts", "files.ts", "conversations.ts"].map(
   (path) => [path, () => import(root + path)],
 ));
 const db = convexTest({ schema, modules, transactionLimits: true });
@@ -131,3 +131,46 @@ for (const { id } of changes) {
   assert.equal((await owner.query(files.getFile, { id })).content, "reviewed");
   assert.equal((await owner.query(files.history, { id }))[0].content, "original");
 }
+
+const draft = { key: "33fbc735-1b54-41f8-b4ba-98f277297586", app: "const a = 1", css: "body{}" };
+const kept = await owner.mutation(projects.keepPlayground, draft);
+assert.equal(await owner.mutation(projects.keepPlayground, draft), kept);
+assert.notEqual(await editor.mutation(projects.keepPlayground, draft), kept);
+const keptFiles = await owner.query(files.getFiles, { projectId: kept });
+assert.equal(keptFiles.find(f => f.name === "App.jsx").content, draft.app);
+assert.equal(keptFiles.find(f => f.name === "styles.css").content, draft.css);
+const ts = await owner.mutation(projects.keepPlayground, { ...draft, key: draft.key + "T", typescript: true });
+assert.ok((await owner.query(files.getFiles, { projectId: ts })).find(f => f.name === "main.jsx").content.includes("App.tsx"));
+
+const team = { projectId: kept };
+const checkpoint = { id: kept, name: "Before the review" };
+await owner.mutation(projects.checkpoint, checkpoint);
+const [saved] = await owner.query(projects.checkpoints, { id: kept });
+const invite = async () => {
+  await owner.mutation(api.team.updateLink, { ...team, create: true });
+  return (await owner.query(api.team.link, team))._id;
+};
+await assert.rejects(editor.mutation(api.team.updateLink, { ...team, create: true }));
+const expired = await invite();
+await db.run(async ctx => ctx.db.patch("invitations", expired, { expires: 0 }));
+await assert.rejects(editor.mutation(api.team.join, { token: expired }));
+const revoked = await invite();
+const token = await invite();
+await assert.rejects(editor.mutation(api.team.join, { token: revoked }));
+assert.equal(await editor.mutation(api.team.join, { token }), kept);
+await assert.rejects(db.withIdentity({ subject: "user_other" }).mutation(api.team.join, { token }));
+await assert.rejects(editor.mutation(projects.restoreCheckpoint, { id: saved._id }));
+await assert.rejects(editor.mutation(projects.deleteCheckpoint, { id: saved._id }));
+const point = { ...team, line: 1, column: 2, fileId: keptFiles[0]._id };
+await editor.mutation(api.team.heartbeat, point);
+assert.equal((await owner.query(api.team.peers, team))[0].column, 2);
+await editor.mutation(files.createFile, { ...team, name: "Extra.js", content: "" });
+const recovered = await owner.mutation(projects.restoreCheckpoint, { id: saved._id });
+assert.equal((await owner.query(files.getFiles, { projectId: recovered })).length, keptFiles.length);
+assert.equal((await owner.query(files.getFiles, team)).length, keptFiles.length + 1);
+assert.equal(await editor.query(projects.getById, { id: recovered }), null);
+await owner.mutation(projects.revoke, { id: kept, userId });
+await assert.rejects(editor.mutation(api.team.heartbeat, point));
+assert.deepEqual(await owner.query(api.team.peers, team), []);
+await owner.mutation(projects.deleteCheckpoint, { id: saved._id });
+assert.deepEqual(await owner.query(projects.checkpoints, { id: kept }), []);
