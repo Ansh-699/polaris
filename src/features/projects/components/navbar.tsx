@@ -3,158 +3,59 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { CloudCheckIcon, LoaderIcon } from "lucide-react";
-import { UserButton } from "@clerk/nextjs";
-import { Poppins } from "next/font/google";
-import { formatDistanceToNow } from "date-fns";
-
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { BookOpen, ChevronRight } from "lucide-react";
+import { UserButton, useAuth } from "@clerk/nextjs";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-
-import { Id } from "../../../../convex/_generated/dataModel";
+import { ShareProject } from "@/features/exchange/actions";
+import { WorkspaceTools } from "./workspace-tools";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { useProject, useRenameProject } from "../hooks/use-projects";
 
-const font = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-})
-
-export const Navbar = ({
-  projectId
-}: {
-  projectId: Id<"projects">;
-}) => {
+export function Navbar({ projectId }: { projectId: Id<"projects"> }) {
   const project = useProject(projectId);
-  const renameProject = useRenameProject();
+  const { userId } = useAuth();
+  const owner = !!userId && project?.ownerId === userId;
+  const rename = useRenameProject();
+  const [name, setName] = useState<string | null>(null);
 
-  const [isRenaming, setIsRenaming] = useState(false);
-  const [name, setName] = useState("");
-
-  const handleStartRename = () => {
-    if (!project) return;
-    setName(project.name);
-    setIsRenaming(true);
-  };
-
-  const handleSubmit = () => {
-    if (!project) return;
-    setIsRenaming(false);
-
-    const trimmedName = name.trim();
-    if (!trimmedName || trimmedName === project.name) return;
-
-    renameProject({ id: projectId, name: trimmedName });
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSubmit();
-    } else if (e.key === "Escape") {
-      setIsRenaming(false);
+  function submit() {
+    const value = name?.trim();
+    setName(null);
+    if (owner && value && value !== project?.name) {
+      rename({ id: projectId, name: value }).catch(() => toast.error("Couldn’t rename this project."));
     }
-  };
+  }
 
   return (
-    <nav className="flex justify-between items-center gap-x-2 p-2 bg-sidebar border-b">
-      <div className="flex items-center gap-x-2">
-        <Breadcrumb>
-          <BreadcrumbList className="gap-0!">
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                className="flex items-center gap-1.5"
-                asChild
-              >
-                <Button
-                  variant="ghost"
-                  className="w-fit! p-1.5! h-7!"
-                  asChild
-                >
-                  <Link href="/">
-                    <Image
-                      src="/logo.svg"
-                      alt="Logo"
-                      width={20}
-                      height={20}
-                    />
-                    <span
-                      className={cn(
-                        "text-sm font-medium",
-                        font.className,
-                      )}
-                    >
-                      Polaris
-                    </span>
-                  </Link>
-                </Button>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator className="ml-0! mr-1" />
-            <BreadcrumbItem>
-              {isRenaming ? (
-                <input
-                  autoFocus
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onBlur={handleSubmit}
-                  onKeyDown={handleKeyDown}
-                  className="text-sm bg-transparent text-foreground outline-none focus:ring-1 focus:ring-inset focus:ring-ring font-medium max-w-40 truncate"
-                />
-              ) : (
-                <BreadcrumbPage
-                  onClick={handleStartRename}
-                  className="text-sm cursor-pointer hover:text-primary font-medium max-w-40 truncate"
-                >
-                  {project?.name ?? "Loading..."}
-                </BreadcrumbPage>
-              )}
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {project?.importStatus === "importing" ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <LoaderIcon className="size-4 text-muted-foreground animate-spin" />
-            </TooltipTrigger>
-            <TooltipContent>Importing...</TooltipContent>
-          </Tooltip>
+    <nav className="flex h-13 items-center gap-1 border-b bg-sidebar px-2 sm:gap-2 sm:px-3" aria-label="Workspace">
+      <Link href="/" aria-label="Back to projects" className="inline-flex shrink-0 items-center gap-2 rounded p-1 text-sm font-semibold">
+        <Image src="/logo.svg" alt="" width={25} height={25} />
+        <span className="hidden sm:inline">Polaris</span>
+      </Link>
+      <ChevronRight aria-hidden className="hidden size-4 text-muted-foreground sm:block" />
+      <div className="mr-auto min-w-0 text-sm">
+        {name === null ? (
+          <button disabled={!owner} title={owner ? "Rename project" : "Shared project"}
+            onClick={() => setName(project?.name ?? "")}
+            className="block max-w-full truncate rounded p-1.5 font-medium enabled:hover:bg-accent">
+            {project?.name}
+          </button>
         ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <CloudCheckIcon className="size-4 text-muted-foreground" />
-            </TooltipTrigger>
-            <TooltipContent>
-              Saved{" "}
-              {project?.updatedAt 
-                ? formatDistanceToNow(
-                  project.updatedAt,
-                  { addSuffix: true, }
-                )
-                : "Loading..."}
-            </TooltipContent>
-          </Tooltip>
+          <input autoFocus maxLength={100} aria-label="Project name" value={name} onFocus={e => e.currentTarget.select()}
+            onChange={e => setName(e.target.value)} onBlur={submit}
+            onKeyDown={e => {
+              if (e.key === "Escape") setName(null);
+              if (e.key === "Enter") e.currentTarget.blur();
+            }} className="w-52 max-w-full rounded border bg-background px-2 py-1" />
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" asChild>
-          <a href="https://github.com/Ansh-699/polaris/tree/main/docs" target="_blank" rel="noreferrer">Docs</a>
-        </Button>
-        <UserButton />
-      </div>
+      <WorkspaceTools projectId={projectId} />
+      {owner && <ShareProject projectId={projectId} />}
+      <Button size="icon" variant="ghost" className="hidden sm:inline-flex" asChild>
+        <Link href="/guide" target="_blank" aria-label="Guide and keyboard shortcuts" title="Guide and keyboard shortcuts"><BookOpen /></Link>
+      </Button>
+      <UserButton />
     </nav>
-  )
-};
+  );
+}
