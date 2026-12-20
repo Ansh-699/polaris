@@ -1,20 +1,21 @@
 # Polaris documentation
 
-[Repository](../README.md) · [Live app](https://polaris.ansht.in) · [Local setup](../README.md#setup) · [Architecture](#architecture) · [Deployment](#deployment) · [Troubleshooting](#troubleshooting)
+[Repository](../README.md) · [Playground](https://polaris.ansht.in/play) · [Workspace guide](https://polaris.ansht.in/guide) · [Local setup](../README.md#setup) · [Architecture](#architecture) · [Deployment](#deployment) · [Troubleshooting](#troubleshooting)
 
-## React starter
+## Guest playground
 
-Sign in with Google or email and open **React starter**. Polaris creates the [five starter files](../convex/reactStarter.ts) once per account. `App.jsx` opens first. In **Preview**, wait for the terminal to start Vite and click **Collect a star**. Edit the heading in **Code** to see the change after autosave. Reopening the project keeps your edits. Each project starts its own preview when you open it.
+At [`/play`](https://polaris.ansht.in/play), edit `App.jsx` and `styles.css` without an account. **Check code** tests a separate copy of the app. It checks the heading, clicks the counter twice to verify it goes from 0 to 2 to 4, then tries the Reset button. Your visible counter stays where you left it.
 
-For another copy, select **New project**, enter a name and leave **React + Vite** selected. To start with no files, select **Blank** instead.
+The sandbox supports imports from `react` and `./styles.css`. It uses bundled React and Sucrase, with network access restricted by a content security policy. **Reset** restores both files. Refreshing clears the session. To keep your edits, open **Sign in** in a second tab and copy the files into a saved project.
 
 ## First preview
 
-Use a desktop browser with WebContainer support, such as Chrome or Edge.
+1. Open [Polaris](https://polaris.ansht.in) in its own tab in desktop Chrome or Edge. Sign in and open **React starter**. Each account gets one editable copy.
+2. Choose **Split** to see `App.jsx` beside the preview. On narrow screens, switch between **Code** and **Preview** and open the file drawer with `Ctrl+B` or `⌘B`.
+3. Follow `npm install` and `npm run dev` in **Logs**. Click **Collect a star**. Edit the heading and wait for **Saved** to see Vite update the preview.
+4. Try the **Mobile**, **Tablet** and **Desktop** viewports. **Responsive** fills the pane. The browser remembers your layout and split sizes.
 
-1. Sign in, select **New project**, name the project `hello-polaris`, choose **Blank** and submit.
-2. Hover over the project name in the file explorer, select the file-plus icon, enter `package.json` and press Enter.
-3. Open the file and paste this JSON.
+**New project** offers React + Vite, React + TS, Tailwind CSS, HTML + JS, Node.js and Blank. The [Node.js starter](../convex/templates.ts) returns JSON from `server.js`. For a one-file version, choose **Blank**, select **New file** in the explorer and save the following as `package.json` at the project root.
 
 ```json
 {
@@ -26,10 +27,44 @@ Use a desktop browser with WebContainer support, such as Chrome or Edge.
 }
 ```
 
-4. Pause for a few seconds so the edit saves. Reload the page and reopen the file to check that the contents persisted.
-5. Open **Preview**. If the container started before the file was ready, select **Restart container**. The terminal shows `npm install` followed by `npm run dev`. The preview should display **Hello from Polaris**.
+The preview should display **Hello from Polaris**. Owners can change the install and start commands in **Preview settings**. The runner splits commands on whitespace. Put quoted arguments or shell pipelines in an npm script and invoke it with `npm run`.
 
-Use **Preview settings** to change the install and start commands for a project. The runner splits commands on whitespace. Put complex shell commands into `package.json` scripts and run them with `npm run`. Only open projects whose install and start scripts you trust.
+### Shell and packages
+
+- **Shell** runs commands in the browser’s WebContainer. Files changed there disappear on restart. Use the editor for lasting changes.
+- **Packages** lets owners search the public npm registry, install an exact version or remove a dependency. After npm succeeds, Polaris saves the root `package.json` only if its revision still matches. If that save fails, restart the workspace to reload the latest files before retrying.
+- **Restart workspace** reruns installation and startup. Use it after editing a server that lacks hot reload.
+
+## Workspace tools
+
+| Tool | How it works |
+| --- | --- |
+| **Search** | Use `Ctrl+Shift+F` or `⌘Shift+F` for paths and file contents. Results include the active file’s local draft and show the first matching line per file. Use the arrow keys and Enter to open a result. |
+| **History** | Open a text file to compare up to ten earlier versions with the saved file. Resolve any draft first. **Restore version** saves another revision and keeps the version it replaced in history. |
+| **Trash** | Restore deleted files and folders. Restore missing parents first and rename any conflicting entry. The workspace page has a separate **Trash** tab for entire projects. |
+| **Access** | Use **Copy ID** to give a project owner your Clerk ID. The owner can paste it into **Invite** or choose **Revoke** to end access. |
+
+Invited editors see **Shared with you** immediately. They can read, edit, delete and restore files, including `package.json`. Invite only people you trust to change scripts. Owners control project settings, collaborator access and sharing. **Duplicate** copies active files and settings into a separate project without collaborators or history.
+
+[Keyboard shortcuts](https://polaris.ansht.in/guide#shortcuts) · [Search the guide](https://polaris.ansht.in/guide)
+
+## Public snapshots
+
+1. Wait for **Saved**. As the owner, open **Share → Link** and select the files to publish. Review the project name and each file for secrets. Include a root `package.json` with a `dev` script and the source files it needs for a runnable preview.
+2. Choose **Publish link**, then **Copy link**. Anyone with the `/share/[id]` URL can read the project name and selected files without signing in. Later changes stay out of this snapshot.
+3. Visitors can browse the code before selecting **Run**. This starts `npm install` and `npm run dev` in their browser. Only run code you trust. **Stop** closes the preview.
+
+Each project has one public link at a time. **Revoke link** ends future access and lets you publish a new snapshot. Moving the project to trash also revokes the link. Restoring the project restores collaborator access, but the public link stays revoked. Recipients can keep copies they already saved.
+
+## ZIP transfers
+
+- **Workspace → Import ZIP** accepts an unencrypted ZIP up to 1 MB, with at most 500 entries and 750 KB uncompressed. Review the selection before creating a new project. Check imported or shared project scripts before choosing **Run preview**.
+- **Share → ZIP** lets an owner download selected saved files without creating a public link.
+- ZIP transfers and snapshots each allow up to 200 UTF-8 text files and 750 KB including paths and JSON formatting. The picker skips binaries, `.env` files and common private paths. Check the contents yourself for embedded credentials.
+
+## Deploy a project to Vercel
+
+Push your changes to a public GitHub repository first. As the Polaris project owner, open **Share → Deploy**, paste `https://github.com/owner/repository` and confirm permission to deploy it. **Deploy to Vercel** sends only the repository URL. Review the build settings and confirm on Vercel. The deployment uses the contents of the repository.
 
 ## Architecture
 
