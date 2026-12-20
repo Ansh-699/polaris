@@ -2,6 +2,7 @@
 
 import { SignIn } from "@clerk/nextjs";
 import { BookOpen } from "lucide-react";
+import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 
@@ -78,7 +79,7 @@ export const UnauthenticatedView = () => {
           </div>
           <a
             className="flex items-center gap-2 rounded py-2 text-sm font-medium text-[#c1d3ed] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4"
-            href="https://github.com/Ansh-699/polaris/tree/main/docs"
+            href="/guide"
             target="_blank"
             rel="noreferrer"
           >
@@ -87,12 +88,15 @@ export const UnauthenticatedView = () => {
         </header>
         <div className="grid flex-1 content-center items-center justify-items-center gap-7 pb-10 lg:grid-cols-[1.3fr_1fr] lg:gap-14 lg:pb-24">
           <div className="relative max-w-[27rem] lg:max-w-none">
-            <h1 className="text-[clamp(2rem,6vw,3rem)] leading-[1.07] font-semibold tracking-[-0.05em] lg:text-[clamp(3.25rem,5vw,4.25rem)]">
-              Run Node.js<br />in your browser.
+            <h1 className="text-[clamp(2rem,6vw,3rem)] leading-[1.07] font-semibold tracking-[-0.035em] lg:text-[clamp(3.25rem,5vw,4.25rem)]">
+              Build with React.<br />Run it here.
             </h1>
             <p className="mt-4 max-w-md text-base leading-relaxed text-[#b8c9e3] lg:mt-6 lg:text-lg">
-              Edit files, start a server and preview your app in one tab. Polaris saves your work as you go.
+              Try a React challenge in your browser. Sign in to save projects, run Node.js and invite another editor.
             </p>
+            <Link href="/play" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#b8dcff] px-5 py-3 font-semibold text-[#091932] hover:bg-white">
+              Try the React playground
+            </Link>
             <StarChart />
           </div>
           <div className="w-full max-w-[26rem]">

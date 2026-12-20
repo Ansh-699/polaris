@@ -158,3 +158,29 @@
 ::-webkit-scrollbar-thumb {
   @apply rounded-full bg-border border-[1px] border-transparent border-solid bg-clip-padding;
 }
+.dark {
+  --background: #111a29;
+  --sidebar: #0c1422;
+  --card: #121e30;
+  --popover: #132034;
+  --accent: #1d314b;
+  --muted: #19283e;
+  --primary: #a6d4ff;
+  --primary-foreground: #081a32;
+  --foreground: #f1f6ff;
+  --muted-foreground: #a2b6d0;
+  --border: #233650;
+  --ring: #80bdff;
+  --input: #344863;
+  --sidebar-accent: #182a44;
+  --sidebar-border: #233650;
+  --separator-border: #344863;
+}
+::selection { background: #315684; color: white; }
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
