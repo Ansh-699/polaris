@@ -8,7 +8,7 @@ import { Tasks } from "./tasks";
 
 export const metadata = {
   title: "Workspace guide | Polaris",
-  description: "Try a React challenge, run a project and share a read-only preview.",
+  description: "Try a coding challenge, keep your edits and share a project.",
 };
 
 const shortcuts = {
@@ -18,7 +18,11 @@ const shortcuts = {
     ["Import from GitHub (Pro)", "Ctrl + I"],
   ],
   "Inside a project": [
-    ["Search project files", "Ctrl + Shift + F"],
+    ["Command palette", "F1"],
+    ["Search and replace", "Ctrl + Shift + F"],
+    ["Move a focused tab", "Alt + ← / →"],
+    ["Rename a file in the explorer", "F2"],
+    ["Exit focus mode", "Esc"],
     ["Find in open file", "Ctrl + F"],
     ["Save open file", "Ctrl + S"],
     ["Toggle files", "Ctrl + B"],
@@ -46,7 +50,7 @@ export default function GuidePage() {
           <section aria-labelledby="title">
             <h1 id="title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Workspace guide</h1>
             <p className="mt-3 max-w-md leading-relaxed text-[#b8c9e3]">
-              Try a React challenge as a guest. Sign in to save your work in a project and invite another editor.
+              Start with a coding challenge. Save it as a project, invite an editor or share a copy that others can remix.
             </p>
             <div className="my-6 flex flex-wrap gap-3">
               <Button size="lg" asChild className="bg-[#b7ddff] text-[#0a2148] hover:bg-white">
@@ -83,7 +87,7 @@ export default function GuidePage() {
             <section id="changelog" tabIndex={-1} className="scroll-mt-5">
               <h2 className="text-lg font-semibold tracking-tight text-white">Changelog</h2>
               <time dateTime="2026-12-20" className="mt-1 block text-[#b8dcff]">20 December 2026</time>
-              <p className="mt-2">The playground now checks three React challenges. Saved projects gained file search, version history, trash recovery and revocable snapshot links.</p>
+              <p className="mt-2">Choose from four learning paths and take your draft through sign-in. In a project, press F1 for commands, preview replacements across files and save selected shell changes. Owners can create checkpoints and invite editors with a one-time link.</p>
             </section>
           </aside>
         </div>
