@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { WebContainer } from "@webcontainer/api";
 
-import { buildFileTree, previewFiles } from "@/features/preview/utils/file-tree";
+import { buildFileTree, hasShellEdit, previewFiles } from "@/features/preview/utils/file-tree";
 import { useFiles } from "@/features/projects/hooks/use-files";
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 
@@ -82,18 +82,24 @@ export const useWebContainer = ({ projectId, snapshotFiles, enabled, settings }:
       await instance.mount(buildFileTree(previous));
       if (closed) return;
 
+      async function preserve(path: string, next?: string) {
+        if (!await hasShellEdit(instance.fs, path, previous.get(path), next)) return false;
+        log("\n" + path + " also changed in the shell. Kept the shell version in preview. Review changes before restarting.\n");
+        return true;
+      }
       let writes = Promise.resolve();
       sync.current = (nextFiles) => {
         const next = previewFiles(nextFiles);
         writes = writes.then(async () => {
           if (closed) return;
           for (const [path, content] of previous) {
-            if (content !== null && !next.has(path)) await instance.fs.rm(path, { force: true });
+            if (content !== null && !next.has(path) && !await preserve(path)) await instance.fs.rm(path, { force: true });
           }
           for (const [path, content] of next) {
             if (previous.get(path) === content) continue;
             if (content === null) await instance.fs.mkdir(path, { recursive: true });
             else {
+              if (await preserve(path, content)) continue;
               if (path.includes("/")) await instance.fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
               await instance.fs.writeFile(path, content);
             }

@@ -71,3 +71,10 @@ assert.deepEqual(diagnostics.links.map(item => [item.path, item.line, item.colum
   ["src/index.ts", 42, 3], ["src/index.ts", 6, 2], ["src/index.ts", 7, 9], ["package.json", 8, 1],
 ]);
 for (const { index, label } of diagnostics.links) assert.equal(diagnostics.text.slice(index, index + label.length), label);
+
+import { hasShellEdit } from "./utils/file-tree.ts";
+assert.ok(await hasShellEdit(fs, "src/index.ts", "base", "incoming"));
+assert.ok(await hasShellEdit(fs, "src/index.ts", "base", undefined));
+assert.ok(!await hasShellEdit(fs, "src/index.ts", "edited", "incoming"));
+assert.ok(!await hasShellEdit(fs, "src/index.ts", "base", "edited"));
+assert.ok(!await hasShellEdit({ readFile() { throw new Error("ENOENT"); } }, "new.ts", undefined, "new"));

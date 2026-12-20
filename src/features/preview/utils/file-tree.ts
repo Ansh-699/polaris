@@ -73,3 +73,19 @@ export async function scanShell(fs: import("@webcontainer/api").FileSystemAPI, f
   }
   return { changes, skipped };
 }
+
+// A shell command can modify a mounted file between two editor saves.
+export async function hasShellEdit(
+  fs: Pick<import("@webcontainer/api").FileSystemAPI, "readFile">,
+  path: string, previous: string | null | undefined, next: string | undefined,
+) {
+  if (!shellPath(path)) return false;
+  let current: Uint8Array;
+  try { current = await fs.readFile(path); }
+  catch (error) {
+    if ((error as { code?: string }).code === "ENOENT" || String(error).includes("ENOENT")) return false;
+    throw error;
+  }
+  const value = new TextDecoder("utf-8", { ignoreBOM: true }).decode(current);
+  return value !== previous && value !== next;
+}
