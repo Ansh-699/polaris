@@ -103,7 +103,7 @@ function Playground({ reset }: { reset: () => void }) {
               {challenges.map(({ title }, index) => (
                 <button key={title} aria-label={title} title={title} aria-pressed={index === step}
                   onClick={() => setStep(index)}
-                  className="rounded p-2 text-slate-400 hover:text-white aria-pressed:bg-sky-300/15 aria-pressed:text-sky-200">
+                  className="rounded p-2.5 text-[#adc4e2] hover:text-white aria-pressed:bg-sky-300/15 aria-pressed:text-sky-200">
                   <Star className={checks[index] ? "size-5 fill-sky-200 text-sky-200" : "size-5"} />
                 </button>
               ))}

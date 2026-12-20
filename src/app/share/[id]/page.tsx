@@ -32,7 +32,7 @@ function SharedFiles({ name, files, createdAt }: Snapshot) {
           {files.map(file => (
             <button key={file.path} title={file.path} aria-pressed={file.path === selected.path}
               onClick={() => setSelected(file)}
-              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-300 hover:bg-white/5 aria-pressed:bg-sky-300/10 aria-pressed:text-sky-200">
+              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#bfd2ed] hover:bg-white/5 aria-pressed:bg-sky-300/10 aria-pressed:text-sky-200">
               <FileCode2 size={15} className="shrink-0" />
               <span className="truncate">{file.path}</span>
             </button>
