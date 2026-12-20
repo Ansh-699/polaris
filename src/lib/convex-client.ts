@@ -10,13 +10,14 @@ export const convex = new ConvexHttpClient(
 );
 
 export async function canAccessProject(projectId: string) {
-  const { getToken } = await auth();
+  const { getToken, userId } = await auth();
+  if (!userId) return false;
   const token = await getToken({ template: "convex" });
   if (!token) return false;
 
   try {
-    await fetchQuery(api.projects.getById, { id: projectId as Id<"projects"> }, { token });
-    return true;
+    const project = await fetchQuery(api.projects.getById, { id: projectId as Id<"projects"> }, { token });
+    return project?.ownerId === userId;
   } catch {
     return false;
   }

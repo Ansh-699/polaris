@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
-import { verifyAuth } from "./auth";
+import { requireOwner } from "./auth";
 
 export const create = mutation({
   args: {
@@ -9,17 +9,7 @@ export const create = mutation({
     title: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
+    await requireOwner(ctx, args.projectId);
 
     const conversationId = await ctx.db.insert("conversations", {
       projectId: args.projectId,
@@ -36,23 +26,13 @@ export const getById = query({
     id: v.id("conversations"),
   },
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
     const conversation = await ctx.db.get("conversations", args.id);
 
     if (!conversation) {
       throw new Error("Conversation not found");
     }
 
-    const project = await ctx.db.get("projects", conversation.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
+    await requireOwner(ctx, conversation.projectId);
 
     return conversation;
   },
@@ -63,17 +43,7 @@ export const getByProject = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
-    const project = await ctx.db.get("projects", args.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
+    await requireOwner(ctx, args.projectId);
 
     return await ctx.db
       .query("conversations")
@@ -88,23 +58,13 @@ export const getMessages = query({
     conversationId: v.id("conversations"),
   },
   handler: async (ctx, args) => {
-    const identity = await verifyAuth(ctx);
-
     const conversation = await ctx.db.get("conversations", args.conversationId);
 
     if (!conversation) {
       throw new Error("Conversation not found");
     }
 
-    const project = await ctx.db.get("projects", conversation.projectId);
-
-    if (!project) {
-      throw new Error("Project not found");
-    }
-
-    if (project.ownerId !== identity.subject) {
-      throw new Error("Unauthorized to access this project");
-    }
+    await requireOwner(ctx, conversation.projectId);
 
     return await ctx.db
       .query("messages")

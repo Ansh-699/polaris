@@ -6,6 +6,8 @@ export default defineSchema({
     name: v.string(),
     ownerId: v.string(),
     starter: v.optional(v.boolean()),
+    pinned: v.optional(v.boolean()),
+    deletedAt: v.optional(v.number()),
     updatedAt: v.number(),
     importStatus: v.optional(
       v.union(
@@ -31,6 +33,21 @@ export default defineSchema({
     ),
   }).index("by_owner", ["ownerId"]),
 
+  collaborators: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_project_user", ["projectId", "userId"]),
+
+  snapshots: defineTable({
+    ownerId: v.string(),
+    projectId: v.id("projects"),
+    name: v.string(),
+    files: v.array(v.object({ path: v.string(), content: v.string() })),
+    createdAt: v.number(),
+  }).index("by_project", ["projectId"]),
+
   files: defineTable({
     projectId: v.id("projects"),
     parentId: v.optional(v.id("files")),
@@ -38,11 +55,24 @@ export default defineSchema({
     type: v.union(v.literal("file"), v.literal("folder")),
     content: v.optional(v.string()), // Text files only
     storageId: v.optional(v.id("_storage")), // Binary files only
+    revision: v.optional(v.number()),
+    authorId: v.optional(v.string()),
+    deletedAt: v.optional(v.number()),
+    trashRootId: v.optional(v.id("files")),
     updatedAt: v.number(),
   })
     .index("by_project", ["projectId"])
+    .index("by_project_trash", ["projectId", "trashRootId"])
     .index("by_parent", ["parentId"])
     .index("by_project_parent", ["projectId", "parentId"]),
+
+  fileRevisions: defineTable({
+    fileId: v.id("files"),
+    revision: v.number(),
+    authorId: v.optional(v.string()),
+    content: v.string(),
+    updatedAt: v.number(),
+  }).index("by_file_revision", ["fileId", "revision"]),
 
   conversations: defineTable({
     projectId: v.id("projects"),
