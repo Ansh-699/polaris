@@ -13,6 +13,7 @@ import { ShellChanges } from "@/features/preview/components/shell-changes";
 import { PackageManager } from "@/features/preview/components/package-manager";
 import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
+import { starterDocument, StarterPreview } from "@/features/preview/components/starter-preview";
 import { PreviewLogs } from "@/features/preview/components/preview-logs";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,7 +61,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const [tab, setTab] = useState("logs");
   const [shellStarted, setShellStarted] = useState(false);
   const [device, setDevice] = useState("Responsive");
-  const { status, previewUrl, error, restart, terminalOutput, container, manifest, log } = useWebContainer({
+  const { status, previewUrl, error, restart, terminalOutput, container, manifest, files, log } = useWebContainer({
     projectId,
     enabled: !!project && !review && project.importStatus !== "importing",
     settings: project?.settings,
@@ -83,6 +84,8 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
 
   const step = steps.findIndex(item => item.id === status);
   const pending = !project || project.importStatus === "importing";
+  const starter = !previewUrl && !pending && !project.settings?.devCommand && !project.settings?.installCommand
+    ? starterDocument(files) : undefined;
   const label = pending ? "Loading files…" : step >= 0 ? steps[step].label : error ? "Preview stopped" : "Preview";
 
   return (
@@ -120,7 +123,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
         >
           <SquareTerminal />
         </Button>
-        {owner && <PreviewSettingsPopover projectId={projectId} initialValues={project?.settings} onSave={restart} />}
+        {owner && <PreviewSettingsPopover projectId={projectId} initialValues={project?.settings} />}
       </div>
 
       <div className="min-h-0 flex-1">
@@ -135,7 +138,14 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                 Add a root package.json with a dev script or set custom commands in Preview settings.
               </p>
             )}
-            {error && (
+            {starter && <div className="flex h-full flex-col">
+              <StarterPreview source={starter} key={starter} />
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-sidebar px-3 py-2 text-xs">
+                <span>Quick preview · {error ? "Dev server unavailable" : "Waiting for dev server"}</span>
+                <button className="underline underline-offset-2" onClick={showLogs}>View logs</button>
+              </div>
+            </div>}
+            {!starter && error && (
               <div className="flex size-full flex-col items-center justify-center gap-3 overflow-auto p-4 text-center">
                 <AlertTriangle className="size-5 shrink-0 text-amber-400" />
                 <p role="alert" className="max-w-md text-sm break-words text-muted-foreground">{error}</p>
@@ -145,7 +155,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                 </div>
               </div>
             )}
-            {step >= 0 && (
+            {!starter && step >= 0 && (
               <div className="grid size-full place-content-center gap-2 overflow-auto p-3">
                 <ol aria-label="Preview startup" className="space-y-3 p-4 text-sm">
                   {steps.map(({ id, label }, index) => (

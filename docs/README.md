@@ -36,12 +36,12 @@ The sandbox accepts imports from `react` and `./styles.css`. A content security 
 }
 ```
 
-The preview should display **Hello from Polaris**. Owners can change the install and start commands in **Preview settings**. The runner splits commands on whitespace. Put quoted arguments or shell pipelines in an npm script and invoke it with `npm run`.
+The preview should display **Hello from Polaris**. A React starter can show a quick preview of App.jsx and styles.css while packages install. The full development server replaces it when ready. Imported and previously shared projects ask before running on each visit. Owners can change the install and start commands in **Preview settings**. The runner splits commands on whitespace. Put quoted arguments or shell pipelines in an npm script and invoke it with `npm run`.
 
 ### Shell and packages
 
 - In **Logs**, select a recognized file location to jump to the editor. If a startup step takes longer than 30 seconds, Polaris offers recovery actions.
-- In **Shell**, choose **Review changes** before restarting. Compare the shell and saved versions, check for sensitive data, tick the files to keep and choose **Save selected**. Shell changes left unselected disappear on restart.
+- In **Shell**, choose **Review changes** before restarting. Compare the shell and saved versions, check for sensitive data, tick the files to keep and choose **Save selected**. Shell changes left unselected disappear on restart. If an editor saves over a file you changed in the shell, the preview keeps your shell version and logs a warning. Review both copies before saving.
 - Each shell save accepts up to 100 new or modified text files and 750 KB combined. Deletions, hidden files, common build outputs and lockfiles stay out. Save local drafts first. If a shared revision changes, refresh the review and try again.
 - **Packages** lets owners search the public npm registry, install an exact version or remove a dependency. After npm succeeds, Polaris saves the root `package.json` only if its revision still matches. If that save fails, restart the workspace to reload the latest files before retrying.
 - **Restart workspace** reruns installation and startup. Use it after editing a server that lacks hot reload.

@@ -120,7 +120,9 @@ export const useWebContainer = ({ projectId, snapshotFiles, enabled, settings }:
         return process.exit;
       };
 
-      const code = await run(session.installCommand);
+      const install = session.installCommand === "npm install"
+        ? "npm install --no-fund --no-progress --no-audit" : session.installCommand;
+      const code = await run(install);
       if (closed) return;
       if (code !== 0) throw new Error(`${session.installCommand} failed with code ${code}`);
 
@@ -159,5 +161,5 @@ export const useWebContainer = ({ projectId, snapshotFiles, enabled, settings }:
     if (active.container && files) sync.current?.(files);
   }, [active.container, files]);
 
-  return { ...active, restart, manifest, log };
+  return { ...active, restart, manifest, files, log };
 };

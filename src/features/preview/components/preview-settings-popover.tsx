@@ -26,13 +26,11 @@ const formSchema = z.object({
 interface PreviewSettingsPopoverProps {
   projectId: Id<"projects">;
   initialValues?: Doc<"projects">["settings"];
-  onSave?: () => void;
 };
 
 export const PreviewSettingsPopover = ({
   projectId,
   initialValues,
-  onSave,
 }: PreviewSettingsPopoverProps) => {
   const [open, setOpen] = useState(false);
   const updateSettings = useUpdateProjectSettings();
@@ -54,7 +52,6 @@ export const PreviewSettingsPopover = ({
         },
       });
       setOpen(false);
-      onSave?.();
     }
   });
 

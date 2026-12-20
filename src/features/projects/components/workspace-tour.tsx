@@ -46,7 +46,7 @@ export function WorkspaceTour() {
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <Link className="inline-flex min-h-10 items-center gap-1 font-medium text-sky-200 hover:underline" href={url}>{action}<ArrowRight size={15} /></Link>
-      <Button size="sm" className="bg-sky-200 text-slate-950 hover:bg-white" onClick={() => step === 2 ? hide(true) : setStep(step + 1)}>
+      <Button size="sm" className="bg-sky-200 text-[#0a2148] hover:bg-white" onClick={() => step === 2 ? hide(true) : setStep(step + 1)}>
         {step === 2 ? "Finish" : "Next"}
       </Button>
       <button className="min-h-10 px-2 text-xs text-[#bfd1eb] hover:text-white" onClick={() => hide(true)}>Skip tour</button>

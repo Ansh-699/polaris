@@ -58,6 +58,9 @@ async function workspace(browser, owner) {
     const app = edit(owner, "App.jsx");
     await app.filter({ hasText: "Orion" }).waitFor();
     await button(owner, "Run preview").waitFor();
+    if (await owner.locator("iframe[title='Starter preview']").count()) throw new Error("Skipped preview consent");
+    await button(owner, "Run preview").click();
+    await owner.frameLocator("iframe[title='Starter preview'], iframe[title='Preview']").getByRole("heading", {name:"Orion"}).waitFor();
     console.log("Passed guest transfer and explicit preview consent.");
 
     await owner.keyboard.press("F1");
