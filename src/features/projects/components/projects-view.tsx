@@ -95,7 +95,7 @@ export const ProjectsView = () => {
               </h1>
             </div>
             <Button variant="ghost" size="sm" asChild>
-              <a href="https://github.com/Ansh-699/polaris-public/tree/main/docs" target="_blank" rel="noreferrer">Docs</a>
+              <a href="https://github.com/Ansh-699/polaris/tree/main/docs" target="_blank" rel="noreferrer">Docs</a>
             </Button>
             <UserButton />
           </div>

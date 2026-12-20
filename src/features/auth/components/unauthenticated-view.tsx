@@ -78,7 +78,7 @@ export const UnauthenticatedView = () => {
           </div>
           <a
             className="flex items-center gap-2 rounded py-2 text-sm font-medium text-[#c1d3ed] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4"
-            href="https://github.com/Ansh-699/polaris-public/tree/main/docs"
+            href="https://github.com/Ansh-699/polaris/tree/main/docs"
             target="_blank"
             rel="noreferrer"
           >

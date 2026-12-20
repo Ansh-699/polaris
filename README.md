@@ -75,8 +75,8 @@ Polaris waits 1.5 seconds after you stop typing to save. Switching to another fi
 Use Node.js 24, npm, a [Clerk application](https://dashboard.clerk.com/) and a [Convex project](https://dashboard.convex.dev/). The editor and preview work without an AI key.
 
 ```sh
-git clone https://github.com/Ansh-699/polaris-public.git
-cd polaris-public
+git clone https://github.com/Ansh-699/polaris.git
+cd polaris
 npm ci
 ```
 
