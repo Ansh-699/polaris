@@ -6,14 +6,14 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { Button } from "@/components/ui/button";
 import { customSetup } from "@/features/editor/extensions/custom-setup";
 import { customTheme } from "@/features/editor/extensions/theme";
 import { getLanguageExtension } from "@/features/editor/extensions/language-extension";
 
-export function Workspace({ title, note, children }: {
+export function Workspace({ title, note, action, children }: {
   title: string;
   note: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -23,11 +23,9 @@ export function Workspace({ title, note, children }: {
           <Image src="/logo.svg" width={27} height={27} alt="" />Polaris
         </Link>
         <span aria-hidden className="text-slate-500">/</span>
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" title={title}>{title}</h1>
+        <h1 className="min-w-20 flex-1 truncate text-sm font-medium" title={title}>{title}</h1>
         <p className="order-last w-full text-xs text-[#a5bad6] sm:order-none sm:w-auto">{note}</p>
-        <Button size="sm" asChild className="bg-[#b7ddff] text-[#0a2148] hover:bg-white">
-          <a href="/" target="_blank" rel="noreferrer">Sign in</a>
-        </Button>
+        {action}
       </header>
       {children}
     </main>

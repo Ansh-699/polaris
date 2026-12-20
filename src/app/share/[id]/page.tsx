@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
-import { useQuery } from "convex/react";
+import { useParams, useRouter } from "next/navigation";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { FileCode2, FolderOpen, Loader2, Play, ShieldCheck, Square } from "lucide-react";
+import { toast } from "sonner";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SourceEditor, Workspace } from "@/features/playground/workspace";
 import { useWebContainer } from "@/features/preview/hooks/use-webcontainer";
@@ -11,6 +13,32 @@ import { api } from "../../../../convex/_generated/api";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 
 type Snapshot = Pick<Doc<"snapshots">, "name" | "files" | "createdAt">;
+
+function Remix({ name, files }: Pick<Snapshot, "name" | "files">) {
+  const { id } = useParams<{ id: string }>();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const copy = useMutation(api.exchange.importFiles);
+
+  async function remix() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const projectId = await copy({ name: name.slice(0, 92) + " (remix)", files });
+      router.push("/projects/" + projectId);
+    } catch {
+      setBusy(false);
+      toast.error("Couldn't copy this snapshot. Check your connection and try again.");
+    }
+  }
+
+  return isLoading || isAuthenticated ? (
+    <Button size="sm" disabled={isLoading || busy} onClick={remix}>{busy ? "Copying…" : "Remix privately"}</Button>
+  ) : (
+    <Button size="sm" asChild><Link prefetch={false} href={`/share/${id}/remix`}>Sign in to remix</Link></Button>
+  );
+}
 
 function SharedFiles({ name, files, createdAt }: Snapshot) {
   const manifest = files.find(file => file.path === "package.json");
@@ -23,7 +51,7 @@ function SharedFiles({ name, files, createdAt }: Snapshot) {
   const isolated = previewUrl?.startsWith("https://") && new URL(previewUrl).origin !== window.location.origin;
   const date = new Date(createdAt).toLocaleDateString(undefined, { dateStyle: "medium" });
   return (
-    <Workspace title={name} note={`Read-only snapshot · ${date}`}>
+    <Workspace title={name} note={`Read-only snapshot · ${date}`} action={<Remix name={name} files={files} />}>
       <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1.2fr)_minmax(0,1fr)]">
         <nav aria-label="Shared files" className="hidden overflow-y-auto border-r border-white/10 lg:block">
           <h2 className="flex h-12 items-center gap-2 border-b border-white/10 px-4 text-sm text-[#b8c9e3]">
