@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FaGithub } from "react-icons/fa";
+import { FaGithub, FaReact } from "react-icons/fa";
 import { formatDistanceToNow } from "date-fns";
 import { AlertCircleIcon, ArrowRightIcon, GlobeIcon, Loader2Icon } from "lucide-react";
 
@@ -18,6 +18,7 @@ const formatTimestamp = (timestamp: number) => {
 };
 
 const getProjectIcon = (project: Doc<"projects">) => {
+  if (project.starter !== undefined) return <FaReact className="size-5 text-sky-300" />;
   if (project.importStatus === "completed") {
     return <FaGithub className="size-3.5 text-muted-foreground" />
   }

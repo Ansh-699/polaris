@@ -25,7 +25,9 @@
 
 ## Run your first project
 
-Open Polaris in desktop Chrome or Edge, sign in and choose **New**. Name the project `hello-polaris`. The [one-file example](docs/README.md#first-preview) starts an HTTP server with a single `package.json`. Once the file saves, open **Preview** to see **Hello from Polaris**.
+Open Polaris in desktop Chrome or Edge and sign in with Google or email. Choose **React starter**. Polaris opens `App.jsx` and starts Vite in your browser. Select **Preview** and click **Collect a star** to see React update the counter. Change the heading in `App.jsx` and watch the preview refresh.
+
+Each account gets its own editable starter. **New project** defaults to **React + Vite**. Choose **Blank** to follow the [one-file Node.js example](docs/README.md#first-preview).
 
 | In the editor | What to try |
 | --- | --- |
@@ -91,20 +93,21 @@ In another terminal, run `npm run dev` and open [localhost:3000](http://localhos
 
 ## Checks
 
-With the app running and `ANTHROPIC_API_KEY` unset, run the first two checks. Stop the Next.js development server before building.
+With the app running and `ANTHROPIC_API_KEY` unset, run the first three checks. Stop the Next.js development server before building.
 
 ```sh
 node scripts/check-autosave.mjs
+node scripts/check-react-starter.mjs
 node scripts/check-no-ai.mjs http://localhost:3000
 npm run build
 ```
 
-The [autosave check](scripts/check-autosave.mjs) covers rapid edits, tab switches and empty files. The [route check](scripts/check-no-ai.mjs) verifies the home page, preview headers, disabled AI endpoints and authentication on GitHub actions. For a browser check, edit a file, switch tabs immediately, then reload after the write completes and run the preview.
+The [autosave check](scripts/check-autosave.mjs) covers rapid edits, tab switches and empty files. The [starter check](scripts/check-react-starter.mjs) installs dependencies and builds the template in a temporary directory. The [route check](scripts/check-no-ai.mjs) verifies the home page, preview headers, disabled AI endpoints and authentication on GitHub actions. For a browser check, edit a file, switch tabs immediately, then reload after the write completes and run the preview.
 
 ## Deployment
 
 Vercel builds `main` with Next.js and Node.js 24. [Deploy Convex functions separately](docs/README.md#deployment). Keep the cross-origin headers in [next.config.ts](next.config.ts) so the browser can boot WebContainers.
 
-The live editor supports blank projects. AI features and in-app GitHub import and export are disabled. See [optional integrations](docs/README.md#optional-integrations) and [troubleshooting](docs/README.md#troubleshooting).
+The live editor supports React and blank projects. AI features and in-app GitHub import and export are disabled. See [optional integrations](docs/README.md#optional-integrations) and [troubleshooting](docs/README.md#troubleshooting).
 
 Review the [WebContainer terms](https://webcontainers.io/enterprise) before commercial use.

@@ -5,6 +5,7 @@ export default defineSchema({
   projects: defineTable({
     name: v.string(),
     ownerId: v.string(),
+    starter: v.optional(v.boolean()),
     updatedAt: v.number(),
     importStatus: v.optional(
       v.union(

@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChevronRightIcon, CopyMinusIcon, FilePlusCornerIcon, FolderPlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
+import { useEditor } from "@/features/editor/hooks/use-editor"
 import { useProject } from "../../hooks/use-projects"
 import { Id } from "../../../../../convex/_generated/dataModel"
 import { 
@@ -32,6 +33,15 @@ export const FileExplorer = ({
     projectId,
     enabled: isOpen,
   });
+
+  const { openFile, activeTabId } = useEditor(projectId);
+  const initialized = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rootFiles || initialized.current === projectId) return;
+    initialized.current = projectId;
+    const entry = rootFiles.find((file) => file.type === "file" && file.name === "App.jsx");
+    if (entry && !activeTabId) openFile(entry._id, { pinned: true });
+  }, [rootFiles, projectId, activeTabId, openFile]);
 
   const createFile = useCreateFile();
   const createFolder = useCreateFolder();
@@ -79,6 +89,8 @@ export const FileExplorer = ({
                 setIsOpen(true);
                 setCreating("file");
               }}
+              aria-label="New file"
+              title="New file"
               variant="highlight"
               size="icon-xs"
             >
@@ -91,6 +103,8 @@ export const FileExplorer = ({
                 setIsOpen(true);
                 setCreating("folder");
               }}
+              aria-label="New folder"
+              title="New folder"
               variant="highlight"
               size="icon-xs"
             >
@@ -102,6 +116,8 @@ export const FileExplorer = ({
                 e.preventDefault();
                 setCollapseKey((prev) => prev + 1);
               }}
+              aria-label="Collapse all"
+              title="Collapse all"
               variant="highlight"
               size="icon-xs"
             >

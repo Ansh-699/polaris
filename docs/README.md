@@ -2,11 +2,17 @@
 
 [Repository](../README.md) · [Live app](https://polaris.ansht.in) · [Local setup](../README.md#setup) · [Architecture](#architecture) · [Deployment](#deployment) · [Troubleshooting](#troubleshooting)
 
+## React starter
+
+Sign in with Google or email and open **React starter**. Polaris creates the [five starter files](../convex/reactStarter.ts) once per account. `App.jsx` opens first. In **Preview**, wait for the terminal to start Vite and click **Collect a star**. Edit the heading in **Code** to see the change after autosave. Reopening the project keeps your edits. Each project starts its own preview when you open it.
+
+For another copy, select **New project**, enter a name and leave **React + Vite** selected. To start with no files, select **Blank** instead.
+
 ## First preview
 
 Use a desktop browser with WebContainer support, such as Chrome or Edge.
 
-1. Sign in, select **New**, name the project `hello-polaris` and submit.
+1. Sign in, select **New project**, name the project `hello-polaris`, choose **Blank** and submit.
 2. Hover over the project name in the file explorer, select the file-plus icon, enter `package.json` and press Enter.
 3. Open the file and paste this JSON.
 
@@ -23,7 +29,7 @@ Use a desktop browser with WebContainer support, such as Chrome or Edge.
 4. Pause for a few seconds so the edit saves. Reload the page and reopen the file to check that the contents persisted.
 5. Open **Preview**. If the container started before the file was ready, select **Restart container**. The terminal shows `npm install` followed by `npm run dev`. The preview should display **Hello from Polaris**.
 
-Use **Preview settings** to change the install and start commands for a project. The runner splits commands on spaces. Put complex shell commands into `package.json` scripts and run them with `npm run`. Only open projects whose install and start scripts you trust.
+Use **Preview settings** to change the install and start commands for a project. The runner splits commands on whitespace. Put complex shell commands into `package.json` scripts and run them with `npm run`. Only open projects whose install and start scripts you trust.
 
 ## Architecture
 
@@ -100,7 +106,7 @@ The [live site](https://polaris.ansht.in) builds the `main` branch on Vercel wit
 
 ## Optional integrations
 
-The live editor uses blank projects. GitHub deployment of this repository works independently of the import and export controls inside Polaris.
+The live editor runs React starters and blank projects. GitHub deployment of this repository works independently of the import and export controls inside Polaris.
 
 - **GitHub import and export** require a Clerk Billing plan with the slug `pro`, GitHub OAuth with repository access and Inngest. Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` on the Next.js server. Use the same private `POLARIS_CONVEX_INTERNAL_KEY` on that server and Convex. Redeploy and sync [the Inngest endpoint](../src/app/api/inngest/route.ts) at `/api/inngest`.
 - **AI** is disabled when `ANTHROPIC_API_KEY` is unset. Before enabling it, replace the retired model IDs in [suggestions](../src/app/api/suggestion/route.ts), [quick edit](../src/app/api/quick-edit/route.ts) and the [conversation worker](../src/features/conversations/inngest/process-message.ts). Chat uses Inngest and the shared internal key. URL scraping requires `FIRECRAWL_API_KEY`. Rebuild after changing the AI configuration.
@@ -110,6 +116,6 @@ The live editor uses blank projects. GitHub deployment of this repository works 
 | Symptom | Check |
 | --- | --- |
 | Sign-in succeeds but the project list never loads | Check that the JWT template is named `convex`, its `aud` claim is `convex`, and the issuer matches the selected Convex deployment. |
-| Preview stays on “Ready to preview” | Add a file. For the default commands, the project needs a root `package.json` with a `dev` script that starts an HTTP server. |
+| Preview asks for a package.json | Add a file. For the default commands, the project needs a root `package.json` with a `dev` script that starts an HTTP server. |
 | WebContainer fails to boot | Use HTTPS or localhost. Check for `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` on the page response. |
 | The server starts but edits do not appear | Check the terminal output. If the server does not watch files, select **Restart container**. |

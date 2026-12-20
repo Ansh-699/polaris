@@ -35,14 +35,12 @@ export const buildFileTree = (files: FileDoc[]): FileSystemTree => {
 
       if (isLast) {
         if (file.type === "folder") {
-          current[part] = { directory: {} };
+          current[part] ??= { directory: {} };
         } else if (!file.storageId && file.content !== undefined) {
           current[part] = { file: { contents: file.content } };
         }
       } else {
-        if (!current[part]) {
-          current[part] = { directory: {} };
-        }
+        current[part] ??= { directory: {} };
         const node = current[part];
         if ("directory" in node) {
           current = node.directory;

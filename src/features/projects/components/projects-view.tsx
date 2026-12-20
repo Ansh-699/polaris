@@ -1,8 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { Poppins } from "next/font/google";
 import { PlusIcon } from "lucide-react";
 import { useAuth, UserButton } from "@clerk/nextjs";
+import { toast } from "sonner";
+import { useMutation } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
+import { useProjects } from "../hooks/use-projects";
 import { FaGithub } from "react-icons/fa";
 import { useEffect, useState } from "react";
 
@@ -22,6 +27,15 @@ const font = Poppins({
 
 export const ProjectsView = () => {
   const { has } = useAuth();
+  const hasStarter = useProjects()?.some((project) => project.starter === true);
+  const ensureStarter = useMutation(api.projects.ensureStarter);
+
+  useEffect(() => {
+    if (hasStarter === false) {
+      ensureStarter({}).catch(() => toast.error("Unable to load the React starter. Reload to retry."));
+    }
+  }, [ensureStarter, hasStarter]);
+
   const hasPro = has?.({ plan: "pro" });
   const [commandDialogOpen, setCommandDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -69,12 +83,12 @@ export const ProjectsView = () => {
       <div className="min-h-screen bg-sidebar flex flex-col items-center justify-center p-6 md:p-16">
         <div className="w-full max-w-sm mx-auto flex flex-col gap-4 items-center">
 
-          <div className="flex justify-between gap-4 w-full items-center">
+          <div className="flex justify-between gap-2 sm:gap-4 w-full items-center">
 
             <div className="flex items-center gap-2 w-full group/logo">
-              <img src="/logo.svg" alt="Polaris" className="size-[32px] md:size-[46px]" />
+              <Image src="/logo.svg" alt="" width={46} height={46} className="size-8 md:size-[46px]" />
               <h1 className={cn(
-                "text-4xl md:text-5xl font-semibold",
+                "text-3xl sm:text-4xl md:text-5xl font-semibold",
                 font.className,
               )}>
                 Polaris
@@ -101,7 +115,7 @@ export const ProjectsView = () => {
                 </div>
                 <div>
                   <span className="text-sm">
-                    New
+                    New project
                   </span>
                 </div>
               </Button>

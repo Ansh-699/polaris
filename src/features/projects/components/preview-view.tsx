@@ -77,6 +77,12 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
       <div className="flex-1 min-h-0">
         <Allotment vertical>
           <Allotment.Pane>
+            {status === "idle" && (
+              <p className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                Add a root package.json with a dev script or set custom commands in Preview settings.
+              </p>
+            )}
+
             {error && (
               <div className="size-full flex items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">

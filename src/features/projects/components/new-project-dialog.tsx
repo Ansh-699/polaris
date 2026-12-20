@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import ky from "ky";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FaReact } from "react-icons/fa";
+import { FileIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -20,7 +24,6 @@ import {
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
-  type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
 
 import { Id } from "../../../../convex/_generated/dataModel";
@@ -41,10 +44,11 @@ export const NewProjectDialog = ({
   const router = useRouter();
   const createProject = useCreateProject();
   const [input, setInput] = useState("");
+  const [template, setTemplate] = useState<"react" | "blank">("react");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (message: PromptInputMessage) => {
-    const text = message.text.trim();
+  const handleSubmit = async () => {
+    const text = input.trim();
     if (!text || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -55,11 +59,12 @@ export const NewProjectDialog = ({
             .post("/api/projects/create-with-prompt", { json: { prompt: text } })
             .json<{ projectId: Id<"projects"> }>()
             .then((result) => result.projectId)
-        : await createProject({ name: text });
+        : await createProject({ name: text, template });
 
       toast.success("Project created");
       onOpenChange(false);
       setInput("");
+      setTemplate("react");
       router.push(`/projects/${projectId}`);
     } catch {
       toast.error("Unable to create project");
@@ -67,6 +72,44 @@ export const NewProjectDialog = ({
       setIsSubmitting(false);
     }
   };
+
+  if (!aiEnabled) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New project</DialogTitle>
+            <DialogDescription>Start with a working React app or an empty folder.</DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-4" onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}>
+            <label className="grid gap-2 text-sm">
+              Project name
+              <Input autoFocus required maxLength={100} placeholder="My project"
+                value={input} onChange={(event) => setInput(event.target.value)} />
+            </label>
+            <fieldset className="grid grid-cols-2 gap-2">
+              <legend className="mb-2 text-sm">Template</legend>
+              {(["react", "blank"] as const).map((option) => (
+                <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm has-checked:border-blue-400 has-checked:bg-blue-500/10 has-focus-visible:ring-2">
+                  <input className="sr-only" type="radio" name="template" value={option}
+                    checked={option === template} onChange={() => setTemplate(option)} />
+                  {option === "react"
+                    ? <><FaReact className="size-5 text-sky-300" />React + Vite</>
+                    : <><FileIcon className="size-4" />Blank</>}
+                </label>
+              ))}
+            </fieldset>
+            <Button disabled={!input.trim() || isSubmitting} type="submit">
+              {isSubmitting ? "Creating…" : "Create project"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -77,15 +120,14 @@ export const NewProjectDialog = ({
         <DialogHeader className="sr-only">
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>
-            {aiEnabled ? "Describe what to build." : "Choose a name for your blank project."}
+            Describe what to build.
           </DialogDescription>
         </DialogHeader>
         <PromptInput onSubmit={handleSubmit} className="border-none!">
           <PromptInputBody>
             <PromptInputTextarea
-              aria-label={aiEnabled ? "Project description" : "Project name"}
-              placeholder={aiEnabled ? "Ask Polaris to build..." : "Project name"}
-              maxLength={aiEnabled ? undefined : 100}
+              aria-label="Project description"
+              placeholder="Ask Polaris to build..."
               onChange={(e) => setInput(e.target.value)}
               value={input}
               disabled={isSubmitting}
