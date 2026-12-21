@@ -1,11 +1,11 @@
 const root = "http://localhost:3410";
-const assert = require("node:assert/strict");
 const auth = process.env.BROWSER_AUTH === "1";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const tab = (page, name) => page.getByRole("tab", { name, exact: true });
 const edit = (page, name) => page.getByLabel("Edit " + name, { exact: true });
 
 async function exercise(page) {
+  const assert = await import("node:assert/strict");
   if (!auth) await page.addLocatorHandler(button(page, "Open guest playground"), el => el.click());
   await page.goto(root + "/play", { waitUntil: "domcontentloaded" });
   const preview = page.frameLocator('iframe[title="React preview"]');
@@ -25,7 +25,11 @@ async function exercise(page) {
   const source = edit(page, "App.jsx");
   await source.click();
   await page.keyboard.press("Control+a");
-  await page.keyboard.insertText('import React from "react";\nexport default function App() { return <h1>Orion</h1>; }');
+  await page.keyboard.insertText(`import React from "react";
+console.log("Ready", { steps: 3 });
+export default function App() {
+  return <main><h1>Orion</h1><button onClick={() => console.warn("Check output")}>Test log</button></main>;
+}`);
   await tab(page, "styles.css").click();
   await edit(page, "styles.css").click();
   await page.keyboard.press("Control+End");
@@ -41,12 +45,20 @@ async function exercise(page) {
   await path.selectOption("React");
   await page.reload({ waitUntil: "domcontentloaded" });
   await source.click();
-  await page.frameLocator('iframe[title="React preview"]').getByRole("heading", { name: "Orion" }).waitFor();
+  await preview.getByRole("heading", { name: "Orion" }).waitFor();
+  await button(page, "Console").click();
+  const logs = page.getByRole("log", { name: "Console output" });
+  await logs.getByText('Ready {"steps":3}').waitFor();
+  await button(preview, "Test log").click();
+  await logs.getByText("Check output").waitFor();
+  await button(page, "Clear console").click();
+  await logs.getByText(/Try/).waitFor();
   await button(page, "Check code").click();
   await page.getByText(/1 of 3 complete/).waitFor();
+  assert.equal(await logs.getByRole("listitem").count(), 0);
   await tab(page, "styles.css").click();
   await edit(page, "styles.css").filter({ hasText: "coral" }).waitFor();
-  console.log("Passed playground edits, lesson switch, reload and challenge checks.");
+  console.log("Passed ZIP download, playground edits, lesson switch, reload, console and challenges.");
 }
 
 async function workspace(browser, owner) {

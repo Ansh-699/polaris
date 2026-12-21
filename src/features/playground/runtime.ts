@@ -8,6 +8,43 @@ function report(error: unknown) {
   parent.postMessage({ error: error instanceof Error ? error.message : String(error) }, "*");
 }
 
+let checking = false;
+
+function display(value: unknown): string {
+  try {
+    if (!value || typeof value !== "object" || value instanceof Error) return String(value);
+    const seen = new WeakSet();
+    return JSON.stringify(value, (_, part) => {
+      if (typeof part === "bigint") return String(part) + "n";
+      if (part && typeof part === "object") {
+        if (seen.has(part)) return "[Repeated]";
+        seen.add(part);
+      }
+      return part;
+    });
+  } catch {
+    return "[Unprintable]";
+  }
+}
+
+function captureLogs() {
+  const logs: { level: string; text: string }[] = [];
+  for (const level of ["log", "info", "debug", "warn", "error", "clear"] as const) {
+    const original = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      if (checking) return;
+      original(...args);
+      // A loop in the preview shouldn't enqueue a message per iteration in the editor.
+      if (logs.length === 0) setTimeout(() => parent.postMessage({ logs: logs.splice(0) }, "*"), 50);
+      if (level === "clear") logs.length = 0;
+      if (logs.length < 100) {
+        const text = args.slice(0, 20).map(display).join(" ");
+        logs.push({ level, text: text.length > 1000 ? text.slice(0, 999) + "…" : text });
+      } else if (logs.length === 100) logs.push({ level: "warn", text: "More messages skipped during this burst." });
+    };
+  }
+}
+
 function load(name: string) {
   if (name === "react") return React;
   if (name === "./styles.css") return {};
@@ -71,7 +108,8 @@ function check(app: React.ReactElement, lesson: string, source: string) {
 window.addEventListener("error", event => report(event.message));
 window.addEventListener("unhandledrejection", event => report(event.reason));
 try {
-  const { app, css, lesson } = JSON.parse(document.getElementById("files")!.textContent!);
+  const { app, css, lesson, captureConsole } = JSON.parse(document.getElementById("files")!.textContent!);
+  if (captureConsole) captureLogs();
   document.querySelector("style")!.textContent = css;
   const { code } = transform(app, { transforms: lesson === "TypeScript" ? ["typescript", "jsx", "imports"] : ["jsx", "imports"], production: true });
   const exports: { default?: React.ComponentType } = {};
@@ -81,7 +119,10 @@ try {
   const root = createRoot(document.getElementById("root")!, { onUncaughtError: report });
   flushSync(() => root.render(element));
   window.addEventListener("message", event => {
-    if (event.source === parent && event.data === "check") check(element, lesson, app);
+    if (event.source !== parent || event.data !== "check") return;
+    checking = true;
+    try { check(element, lesson, app); }
+    finally { checking = false; }
   });
 } catch (error) {
   report(error);

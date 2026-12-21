@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { readPlayDraft, rememberPlayDraft, clearPlayDraft, guestKey } from "./draft";
 import { SaveProject } from "./save-project";
-import { Braces, Check, Download, FileCode2, Lightbulb, RefreshCcw, Star } from "lucide-react";
+import { Braces, Check, Download, FileCode2, Lightbulb, RefreshCcw, SquareTerminal, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadZip } from "@/features/exchange/archive";
@@ -14,6 +14,9 @@ import { playgroundFiles } from "../../../convex/reactStarter";
 import { sandboxDocument } from "@/features/playground/sandbox";
 import { SourceEditor, Workspace } from "@/features/playground/workspace";
 import { lessons, paths, type Lesson } from "./lessons";
+
+const levels = ["log", "info", "debug", "warn", "error", "clear"];
+type Log = { level: string; text: string };
 
 function Playground({ reset, scope, lesson, select }: {
   reset: () => void;
@@ -32,11 +35,13 @@ function Playground({ reset, scope, lesson, select }: {
   const guest = scope === guestKey;
   const [srcDoc, setSrcDoc] = useState("");
   const [device, setDevice] = useState(responsive);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [logs, setLogs] = useState<Log[]>([]);
   const [error, setError] = useState("");
   const [checks, setChecks] = useState<boolean[]>([]);
   const [step, setStep] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
-  const draft = sandboxDocument(files.app, files.css, lesson);
+  const draft = useMemo(() => sandboxDocument(files.app, files.css, lesson, true), [files, lesson]);
   const count = checks.filter(Boolean).length;
   const solved = count === challenges.length;
   const [title, goal, hint] = challenges[step];
@@ -45,6 +50,7 @@ function Playground({ reset, scope, lesson, select }: {
     const timer = window.setTimeout(() => {
       setSrcDoc(draft);
       setError("");
+      setLogs([]);
     }, 250);
     return () => clearTimeout(timer);
   }, [draft]);
@@ -53,6 +59,10 @@ function Playground({ reset, scope, lesson, select }: {
     function receive({ source, origin, data }: MessageEvent) {
       if (origin !== "null" || source !== frame.current?.contentWindow) return;
       if (typeof data?.error === "string") setError(data.error.slice(0, 1000));
+      if (Array.isArray(data?.logs) && data.logs.length > 0 && data.logs.length <= 101 &&
+          data.logs.every((line: Log) => levels.includes(line?.level) && typeof line.text === "string" && line.text.length <= 1000)) {
+        setLogs(previous => (data.logs[0].level === "clear" ? data.logs.slice(1) : previous.concat(data.logs)).slice(-100));
+      }
       if (Array.isArray(data?.checks) && data.checks.length === challenges.length &&
           data.checks.every((result: unknown) => typeof result === "boolean")) {
         setChecks(data.checks);
@@ -119,7 +129,13 @@ function Playground({ reset, scope, lesson, select }: {
         <div className="flex min-h-0 min-w-0 flex-col">
           <div className="flex h-12 shrink-0 items-center gap-2 border-y border-white/10 px-3 text-sm font-medium sm:px-5 md:border-t-0">
             <span className={error ? "size-2 rounded-full bg-amber-300" : "size-2 rounded-full bg-emerald-300"} />
-            <h2 className="mr-auto">Live preview</h2>
+            <h2 className="mr-auto max-[360px]:capitalize"><span className="max-[360px]:hidden">Live </span>preview</h2>
+            <Button variant="ghost" size="sm" aria-label="Console" title="Console" aria-expanded={consoleOpen}
+              className="relative max-lg:size-9 aria-expanded:bg-sky-300/15 aria-expanded:text-sky-200"
+              onClick={() => setConsoleOpen(!consoleOpen)}>
+              <SquareTerminal /><span className="hidden lg:inline">Console</span>
+              {!consoleOpen && logs.length > 0 && <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-sky-300" />}
+            </Button>
             <DevicePicker value={device} onChange={setDevice} />
             <select aria-label="Learning path" value={lesson} onChange={event => {
               if (stored || confirm("Storage is unavailable. Switch paths and discard unsaved changes?")) select(event.target.value as Lesson);
@@ -139,6 +155,22 @@ function Playground({ reset, scope, lesson, select }: {
               {appName} · {error}
             </p>}
           </div>
+          {consoleOpen && <section aria-label="Playground console" className="border-t border-white/10 bg-[#080f1d] px-4 pb-2">
+            <div className="flex items-center justify-between py-1 text-xs text-[#b8c9e3]">
+              <h2>Console{logs.length === 100 && " · Last 100 messages"}</h2>
+              <Button variant="ghost" size="sm" disabled={!logs.length} onClick={() => setLogs([])}>Clear console</Button>
+            </div>
+            <div className="flex h-24 flex-col-reverse overflow-auto overscroll-contain font-mono text-xs leading-5"
+              role="log" aria-label="Console output" tabIndex={0}>
+              {!logs.length ? <p className="my-auto text-[#a5bad6]">Try <code className="text-sky-200">console.log(&quot;Hello&quot;)</code> in {appName}.</p> :
+                <ol className="divide-y divide-white/10">
+                  {logs.map(({ level, text }, i) => <li key={i} className="flex gap-2 py-0.5">
+                    <span className={level === "error" ? "text-rose-300" : level === "warn" ? "text-amber-200" : "text-sky-300"}>{level}</span>
+                    <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{text}</span>
+                  </li>)}
+                </ol>}
+            </div>
+          </section>}
           <section aria-label="Coding challenges" className="space-y-3 overflow-y-auto border-t border-white/10 bg-[#101b31] p-5 sm:px-7">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm text-[#b8c9e3]" aria-live="polite">Challenges · {count} of 3 complete</h2>

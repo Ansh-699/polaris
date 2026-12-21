@@ -21,7 +21,7 @@ const solved = {
   Tailwind: Tailwind.app.replace('className=""', 'className="grid gap-4 rounded-lg p-4 bg-sky-200 text-slate-950"'),
 };
 const documents = Object.entries(lessons).flatMap(([path, { app, css }]) =>
-  [app, solved[path]].map(source => sandboxDocument(source, css, path)));
+  [app, solved[path]].map(source => sandboxDocument(source, css, path, true)));
 documents.push(sandboxDocument("<", "body {}"));
 documents.push(sandboxDocument(React.app, '</style><script>throw Error("escaped")</script>'));
 
@@ -70,7 +70,7 @@ const server = createServer((req, res) => {
     });
     const results = [];
     onmessage = ({ source, origin, data }) => {
-      if (origin !== "null") return;
+      if (origin !== "null" || data.logs) return;
       const index = framesToTest.findIndex(frame => source === frame.contentWindow);
       results[index] = data.error ? "error" : data.checks;
       document.querySelector("output").textContent = JSON.stringify(results);
