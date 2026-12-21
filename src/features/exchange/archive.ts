@@ -32,6 +32,14 @@ export function writeZip(files: Source[]) {
   return zipSync(Object.fromEntries(files.map(({ path, content }) => [path, encoder.encode(content)])));
 }
 
+export function downloadZip(name: string, files: Source[]) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([writeZip(files)], { type: "application/zip" }));
+  link.download = (name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 100) || "project") + ".zip";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 export async function readZip(archive: Blob): Promise<Review> {
   if (archive.size > 1_000_000) throw new Error("Choose a ZIP up to 1 MB.");
   const bytes = new Uint8Array(await archive.arrayBuffer());

@@ -19,7 +19,7 @@ import { useProject } from "@/features/projects/hooks/use-projects";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import {
-  deployUrl, maxBytes, readZip, reviewSaved, selectionBytes, writeZip, type Review, type Source,
+  deployUrl, downloadZip, maxBytes, readZip, reviewSaved, selectionBytes, type Review, type Source,
 } from "./archive";
 
 const dialogClass = "max-h-[90dvh] grid-cols-1 overflow-y-auto p-4 text-sm sm:p-6";
@@ -219,14 +219,6 @@ function SnapshotLink({ id, createdAt }: { id: Id<"snapshots">; createdAt: numbe
   );
 }
 
-function download(name: string, files: Source[]) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([writeZip(files)], { type: "application/zip" }));
-  link.download = (name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 100) || "project") + ".zip";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
 function SavedFiles({ projectId, name, saved, publishLink }: {
   projectId: Id<"projects">;
   name: string;
@@ -244,7 +236,7 @@ function SavedFiles({ projectId, name, saved, publishLink }: {
           : "Download a local copy of the selected saved files. This creates no public link."}
       </p>
       <FileSelection review={review} action={publishLink ? "Publish link" : "Download ZIP"}
-        onSubmit={files => publishLink ? publish({ projectId, files }) : download(name, files)} />
+        onSubmit={files => publishLink ? publish({ projectId, files }) : downloadZip(name, files)} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { findProject, membership, requireOwner, sharedProject, verifyAuth } from "./auth";
 import { activeFiles } from "./files";
+import { playgroundFiles } from "./reactStarter";
 import { templates } from "./templates";
 
 export { requireOwner };
@@ -228,12 +229,7 @@ export const keepPlayground = mutation({
       if (prior.deletedAt !== undefined) throw new ConvexError("This project is in Trash. Restore it first.");
       return prior._id;
     }
-    const source: Record<string, string> = { ...templates.react, "App.jsx": app, "styles.css": css };
-    if (typescript) {
-      source["App.tsx"] = app;
-      delete source["App.jsx"];
-      source["main.jsx"] = source["main.jsx"].replace("./App.jsx", "./App.tsx");
-    }
+    const source = playgroundFiles(app, css, typescript);
     const id = await createProject(ctx, subject, "My playground", source);
     await ctx.db.patch("projects", id, { playgroundKey: key, importStatus: "completed" });
     return id;

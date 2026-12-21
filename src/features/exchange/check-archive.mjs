@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import { zipSync } from "fflate";
+import { playgroundFiles, reactStarter } from "../../../convex/reactStarter.ts";
+import { lessons } from "../playground/lessons.ts";
 import { deployUrl, readZip, reviewSaved, selectionBytes, writeZip } from "./archive.ts";
+
+for (const [lesson, { app, css }] of Object.entries(lessons)) {
+  const entry = lesson === "TypeScript" ? "App.tsx" : "App.jsx";
+  const source = playgroundFiles(app + "// edited", css + "h1 { color: coral; }", lesson === "TypeScript");
+  const zip = writeZip(Object.entries(source).map(([path, content]) => ({ path, content })));
+  const { files } = await readZip(new Blob([zip]));
+  assert.deepEqual(Object.fromEntries(files.map(file => [file.path, file.content])), {
+    "index.html": reactStarter["index.html"],
+    "package.json": reactStarter["package.json"],
+    "main.jsx": reactStarter["main.jsx"].replace("./App.jsx", "./" + entry),
+    [entry]: app + "// edited",
+    "styles.css": css + "h1 { color: coral; }",
+  });
+}
 
 const files = [
   { path: "empty", content: "" },

@@ -75,3 +75,13 @@ button {
 button:hover { background: white; }
 `,
 };
+
+export function playgroundFiles(app: string, css: string, typescript = false) {
+  const source: Record<string, string> = { ...reactStarter, "App.jsx": app, "styles.css": css };
+  if (typescript) {
+    source["App.tsx"] = app;
+    delete source["App.jsx"];
+    source["main.jsx"] = source["main.jsx"].replace("./App.jsx", "./App.tsx");
+  }
+  return source;
+}

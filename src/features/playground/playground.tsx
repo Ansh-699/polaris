@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { readPlayDraft, rememberPlayDraft, clearPlayDraft, guestKey } from "./draft";
 import { SaveProject } from "./save-project";
-import { Braces, Check, FileCode2, Lightbulb, RefreshCcw, Star } from "lucide-react";
+import { Braces, Check, Download, FileCode2, Lightbulb, RefreshCcw, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { downloadZip } from "@/features/exchange/archive";
+import { playgroundFiles } from "../../../convex/reactStarter";
 import { sandboxDocument } from "@/features/playground/sandbox";
 import { SourceEditor, Workspace } from "@/features/playground/workspace";
 import { lessons, paths, type Lesson } from "./lessons";
@@ -70,10 +72,22 @@ function Playground({ reset, scope, lesson, select }: {
   }
 
   return (
-    <Workspace title={lesson + " playground"} note={stored ? "Draft stays in this tab" : "Storage blocked · Copy your edits before leaving"}
-      action={guest ? <Button size="sm" onClick={transfer} className="bg-[#b7ddff] text-[#0a2148] hover:bg-white">
-        Sign in to save
-      </Button> : <SaveProject storageKey={storageKey} draft={files} />}>
+    <Workspace title={lesson + " playground"} note={stored ? "Draft stays in this tab" : "Storage blocked · Download ZIP before leaving"}
+      action={<div className="flex items-center gap-2">
+        <Button size="sm" variant="ghost" aria-label="Download ZIP" title="Download ZIP" onClick={() => {
+          try {
+            const source = playgroundFiles(files.app, files.css, files.typescript);
+            downloadZip("polaris-" + lesson.toLowerCase(), Object.entries(source).map(([path, content]) => ({ path, content })));
+          } catch {
+            toast.error("Could not create the ZIP. Copy your edits before leaving.");
+          }
+        }}>
+          <Download /> <span className="hidden sm:inline">Download ZIP</span>
+        </Button>
+        {guest ? <Button size="sm" onClick={transfer} className="bg-[#b7ddff] text-[#0a2148] hover:bg-white">
+          Sign in to save
+        </Button> : <SaveProject storageKey={storageKey} draft={files} />}
+      </div>}>
       <div className="grid min-h-0 flex-1 md:grid-cols-2 lg:grid-cols-[1.08fr_1fr]">
         <Tabs defaultValue={appName} className="h-[52dvh] min-h-80 min-w-0 gap-0 border-white/10 md:h-full md:min-h-0 md:border-r">
           <div className="flex h-12 shrink-0 items-center border-b border-white/10 px-2">
