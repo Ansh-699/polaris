@@ -32,7 +32,9 @@ Open the [playground](https://polaris.ansht.in/play), change the heading in `App
 
 Switch **Learning path** to practice JavaScript, TypeScript or Tailwind. Each path has three [guided exercises](docs/README.md#guest-playground). Drafts survive a refresh in this tab when browser storage is available.
 
-**Before closing the tab**, choose **Sign in to save**, review the two files and select **Save as project**. Polaris creates a private project with your edits.
+Open **Console** to see logs as you interact with the preview. Use **Viewport** to test a phone layout, enter an exact size or rotate the preview without losing your current count.
+
+**Before closing the tab**, choose **Download ZIP** for a runnable Vite project. To keep working in Polaris, choose **Sign in to save**, review both files and select **Save as project**.
 
 <details>
 <summary>Tour the four learning paths</summary>

@@ -15,7 +15,14 @@ At [`/play`](https://polaris.ansht.in/play), use **Learning path** beside **Live
 
 The sandbox accepts imports from `react` and `./styles.css`. A content security policy restricts network access. Each guest or signed-in account gets a separate draft per path in this tab’s session storage. Refreshing restores edits. **Reset** restores the current lesson’s two files.
 
-**Before closing the tab**, choose **Sign in to save**, finish signing in on this tab and review both files. Choose **Save as project** to create a private project. If you’re already signed in, choose **Save as project** directly. If the browser blocks storage, copy your edits before navigating away.
+**Console** shows output from the current playground preview. Try adding `console.log({ stars })` below the React starter’s `useState` line and clicking **Collect a star**. The panel keeps the last 100 messages, shortens long values and limits rapid bursts. Choose **Clear console** to empty it. Editing either file starts a fresh run.
+
+**Viewport** works in the playground and the project editor. Pick a preset or enter dimensions from 100 to 4096 CSS pixels and choose **Apply**. **Rotate** swaps width and height. The preview scales to fit, preserving the running app. This tests CSS layout. Use a real device to check touch input and browser behavior.
+
+**Before closing the tab**, keep your work in either place.
+
+- **On your computer** choose **Download ZIP** without signing in. Extract the five files and run `npm install`, then `npm run dev` in that folder with Node.js installed. The ZIP includes your current code and CSS, even if browser storage is blocked.
+- **In Polaris** choose **Sign in to save**, finish signing in on this tab and review both files. Choose **Save as project** to create a private project. If you’re already signed in, choose **Save as project** directly.
 
 ## First preview
 

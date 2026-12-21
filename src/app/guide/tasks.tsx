@@ -15,7 +15,15 @@ const tasks = [
     "Switch learning paths and keep your edits",
     "Use Learning path beside Live preview to try React, JavaScript, TypeScript or Tailwind. Each path keeps its own draft through refreshes in this tab when storage is available.",
     "Use Check code to test each exercise. Reset restores both files for this path.",
-    "Choose Sign in to save. Stay in this tab, review both files and choose Save as project. Already signed in? Choose Save as project directly.",
+    "To keep a local copy, choose Download ZIP. Extract the folder, then run npm install and npm run dev in it.",
+    "For a private workspace project choose Sign in to save. Stay in this tab, review both files and choose Save as project. Already signed in? Choose Save as project directly.",
+  ],
+  [
+    "Debug a lesson and test a phone layout",
+    "In the React playground, insert console.log({ stars }) just below the useState line. Open Console beside Live preview and collect a star to see the new count.",
+    "Choose Clear console to remove the messages. Editing either file also clears the previous run.",
+    "In the playground or project preview, open Viewport. Choose Mobile or enter a width and height in pixels, then choose Apply.",
+    "Choose Rotate to swap width and height without resetting the app. Choose Responsive to fill the pane again.",
   ],
   [
     "Start a saved project",
