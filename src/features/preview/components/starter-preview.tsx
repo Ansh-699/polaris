@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { sandboxDocument } from "@/features/playground/sandbox";
+import { PreviewFrame, type Viewport } from "./preview-frame";
 import { reactStarter } from "../../../../convex/reactStarter";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 
@@ -15,7 +16,7 @@ export function starterDocument(files: Doc<"files">[] | undefined) {
   if (app && css !== undefined) return sandboxDocument(app, css, typescript ? "TypeScript" : "React");
 }
 
-export function StarterPreview({ source }: { source: string }) {
+export function StarterPreview({ source, device }: { source: string; device: Viewport }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -28,7 +29,9 @@ export function StarterPreview({ source }: { source: string }) {
     return () => window.removeEventListener("message", report);
   }, []);
   return <div className="relative min-h-0 flex-1">
-    <iframe ref={frame} title="Starter preview" sandbox="allow-scripts" srcDoc={source} referrerPolicy="no-referrer" className="size-full" />
+    <PreviewFrame device={device}>
+      <iframe ref={frame} title="Starter preview" sandbox="allow-scripts" srcDoc={source} referrerPolicy="no-referrer" className="size-full" />
+    </PreviewFrame>
     {error && <div className="absolute inset-0 overflow-auto bg-sidebar p-5 text-sm">
       <p>Quick preview supports React and styles.css. The full preview starts with the dev server.</p>
       <pre className="mt-3 break-words whitespace-pre-wrap">{error}</pre>

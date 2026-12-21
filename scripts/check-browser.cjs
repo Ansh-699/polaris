@@ -1,4 +1,5 @@
 const root = "http://localhost:3410";
+const assert = require("node:assert/strict");
 const auth = process.env.BROWSER_AUTH === "1";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const tab = (page, name) => page.getByRole("tab", { name, exact: true });
@@ -7,6 +8,20 @@ const edit = (page, name) => page.getByLabel("Edit " + name, { exact: true });
 async function exercise(page) {
   if (!auth) await page.addLocatorHandler(button(page, "Open guest playground"), el => el.click());
   await page.goto(root + "/play", { waitUntil: "domcontentloaded" });
+  const preview = page.frameLocator('iframe[title="React preview"]');
+  const collect = preview.getByRole("button", { name: /Collect a star/ });
+  await collect.click();
+  await button(page, "Viewport: Responsive").click();
+  await page.getByLabel("Width (px)").fill("375");
+  await page.getByLabel("Height (px)").fill("812");
+  await button(page, "Apply").click();
+  const size = () => collect.evaluate(() => [innerWidth, innerHeight]);
+  assert.deepEqual(await size(), [375, 812]);
+  await button(page, "Viewport: 375 × 812").click();
+  await button(page, "Rotate").click();
+  assert.deepEqual(await size(), [812, 375]);
+  assert.match(await collect.textContent(), /1$/);
+  console.log("Passed custom sizing and rotation without losing React state.");
   const source = edit(page, "App.jsx");
   await source.click();
   await page.keyboard.press("Control+a");
@@ -18,6 +33,11 @@ async function exercise(page) {
   const path = page.getByLabel("Learning path");
   await path.selectOption("TypeScript");
   await edit(page, "App.tsx").waitFor();
+  const download = page.waitForEvent("download");
+  await button(page, "Download ZIP").click();
+  const zip = await download;
+  assert.equal(zip.suggestedFilename(), "polaris-typescript.zip");
+  assert.equal(await zip.failure(), null);
   await path.selectOption("React");
   await page.reload({ waitUntil: "domcontentloaded" });
   await source.click();

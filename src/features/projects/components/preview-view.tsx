@@ -11,7 +11,7 @@ import {
 import { useWebContainer } from "@/features/preview/hooks/use-webcontainer";
 import { ShellChanges } from "@/features/preview/components/shell-changes";
 import { PackageManager } from "@/features/preview/components/package-manager";
-import { DevicePicker, PreviewFrame } from "@/features/preview/components/preview-frame";
+import { DevicePicker, PreviewFrame, responsive } from "@/features/preview/components/preview-frame";
 import { PreviewSettingsPopover } from "@/features/preview/components/preview-settings-popover";
 import { starterDocument, StarterPreview } from "@/features/preview/components/starter-preview";
 import { PreviewLogs } from "@/features/preview/components/preview-logs";
@@ -60,7 +60,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const [showTerminal, setShowTerminal] = useState(true);
   const [tab, setTab] = useState("logs");
   const [shellStarted, setShellStarted] = useState(false);
-  const [device, setDevice] = useState("Responsive");
+  const [device, setDevice] = useState(responsive);
   const { status, previewUrl, error, restart, terminalOutput, container, manifest, files, log } = useWebContainer({
     projectId,
     enabled: !!project && !review && project.importStatus !== "importing",
@@ -139,7 +139,7 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               </p>
             )}
             {starter && <div className="flex h-full flex-col">
-              <StarterPreview source={starter} key={starter} />
+              <StarterPreview source={starter} key={starter} device={device} />
               <div className="flex flex-wrap items-center justify-between gap-2 bg-sidebar px-3 py-2 text-xs">
                 <span>Quick preview · {error ? "Dev server unavailable" : "Waiting for dev server"}</span>
                 <button className="underline underline-offset-2" onClick={showLogs}>View logs</button>
@@ -171,7 +171,9 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
                 <SlowStartup key={status} booting={status === "booting"} retry={restart} logs={showLogs} />
               </div>
             )}
-            {previewUrl && <PreviewFrame url={previewUrl} device={device} />}
+            {previewUrl && <PreviewFrame device={device}>
+              <iframe src={previewUrl} title="Preview" referrerPolicy="no-referrer" className="size-full border-0 bg-white" />
+            </PreviewFrame>}
           </Allotment.Pane>
 
           <Allotment.Pane visible={showTerminal} minSize={120}>

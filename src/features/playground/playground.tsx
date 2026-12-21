@@ -9,6 +9,7 @@ import { Braces, Check, Download, FileCode2, Lightbulb, RefreshCcw, Star } from 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadZip } from "@/features/exchange/archive";
+import { DevicePicker, PreviewFrame, responsive } from "@/features/preview/components/preview-frame";
 import { playgroundFiles } from "../../../convex/reactStarter";
 import { sandboxDocument } from "@/features/playground/sandbox";
 import { SourceEditor, Workspace } from "@/features/playground/workspace";
@@ -30,6 +31,7 @@ function Playground({ reset, scope, lesson, select }: {
   const [stored, setStored] = useState(true);
   const guest = scope === guestKey;
   const [srcDoc, setSrcDoc] = useState("");
+  const [device, setDevice] = useState(responsive);
   const [error, setError] = useState("");
   const [checks, setChecks] = useState<boolean[]>([]);
   const [step, setStep] = useState(0);
@@ -115,19 +117,24 @@ function Playground({ reset, scope, lesson, select }: {
           ))}
         </Tabs>
         <div className="flex min-h-0 min-w-0 flex-col">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-y border-white/10 px-5 text-sm font-medium md:border-t-0">
+          <div className="flex h-12 shrink-0 items-center gap-2 border-y border-white/10 px-3 text-sm font-medium sm:px-5 md:border-t-0">
             <span className={error ? "size-2 rounded-full bg-amber-300" : "size-2 rounded-full bg-emerald-300"} />
-            <h2>Live preview</h2>
+            <h2 className="mr-auto">Live preview</h2>
+            <DevicePicker value={device} onChange={setDevice} />
             <select aria-label="Learning path" value={lesson} onChange={event => {
               if (stored || confirm("Storage is unavailable. Switch paths and discard unsaved changes?")) select(event.target.value as Lesson);
             }}
-              className="ml-auto h-9 rounded-md border border-white/15 bg-[#101b31] px-2 text-sm text-sky-200">
+              className="h-9 rounded-md border border-white/15 bg-[#101b31] px-2 text-sm text-sky-200">
               {paths.map(path => <option key={path}>{path}</option>)}
             </select>
           </div>
           <div className="relative min-h-72 flex-1 md:min-h-36">
-            {srcDoc && <iframe ref={frame} key={srcDoc} sandbox="allow-scripts" title="React preview"
-              srcDoc={srcDoc} referrerPolicy="no-referrer" className="absolute inset-0 size-full" />}
+            <div className="absolute inset-0">
+              <PreviewFrame device={device}>
+                {srcDoc && <iframe ref={frame} key={srcDoc} sandbox="allow-scripts" title="React preview"
+                  srcDoc={srcDoc} referrerPolicy="no-referrer" className="size-full" />}
+              </PreviewFrame>
+            </div>
             {error && <p role="alert" className="absolute inset-0 overflow-auto bg-[#0d1626] p-6 font-mono text-sm break-words text-amber-200">
               {appName} · {error}
             </p>}
