@@ -18,12 +18,12 @@ export function Workspace({ title, note, action, children }: {
 }) {
   return (
     <main className="flex min-h-dvh flex-col bg-[#080f1d] text-[#f6f9ff] [color-scheme:dark] md:h-dvh md:min-h-[620px]">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/10 px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-white/10 px-3 py-3 sm:gap-x-3 sm:px-6">
         <Link href="/" prefetch={false} className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <Image src="/logo.svg" width={27} height={27} alt="" /><span className="sr-only sm:not-sr-only">Polaris</span>
         </Link>
         <span aria-hidden className="text-slate-500">/</span>
-        <h1 className="min-w-20 flex-1 truncate text-sm font-medium" title={title}>{title}</h1>
+        <h1 className="min-w-16 flex-1 text-xs font-medium max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate sm:text-sm" title={title}>{title}</h1>
         <p className="order-last w-full text-xs text-[#a5bad6] sm:order-none sm:w-auto">{note}</p>
         {action}
       </header>

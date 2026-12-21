@@ -163,7 +163,7 @@ function Playground({ reset, scope, lesson, select }: {
             <div className="flex h-24 flex-col-reverse overflow-auto overscroll-contain font-mono text-xs leading-5"
               role="log" aria-label="Console output" tabIndex={0}>
               {!logs.length ? <p className="my-auto text-[#a5bad6]">Try <code className="text-sky-200">console.log(&quot;Hello&quot;)</code> in {appName}.</p> :
-                <ol className="divide-y divide-white/10">
+                <ol className="min-h-full shrink-0 divide-y divide-white/10">
                   {logs.map(({ level, text }, i) => <li key={i} className="flex gap-2 py-0.5">
                     <span className={level === "error" ? "text-rose-300" : level === "warn" ? "text-amber-200" : "text-sky-300"}>{level}</span>
                     <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{text}</span>
